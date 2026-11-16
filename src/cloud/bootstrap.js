@@ -10,6 +10,20 @@ let renderStatus = () => {}
 let cloud
 let prompts
 let remoteChanged = false
+let startupPanel
+let promptLoadFailed = false
+const OPTIONAL_PROMPT_TIMEOUT_MS = 10_000
+
+function showStartupPanel(title, description) {
+  const next = accessPanel(title, description)
+  startupPanel?.gate.remove()
+  startupPanel = next
+}
+
+export function finishStartup() {
+  startupPanel?.gate.remove()
+  startupPanel = undefined
+}
 
 function installGlobals() {
   globalThis.PortalCloud = cloud
@@ -18,7 +32,7 @@ function installGlobals() {
   globalThis.PortalStorage = {
     ...settings,
     getItem(key) {
-      if (key === 'prompt-collection-prompts' && prompts) return JSON.stringify(prompts.snapshot())
+      if (key === 'prompt-collection-prompts' && prompts) return prompts.status().hasSnapshot ? JSON.stringify(prompts.snapshot()) : null
       if (aliases.has(key)) return JSON.stringify(cloud.list(aliases.get(key)))
       if (key === 'who-are-you-summary') {
         return JSON.stringify({
@@ -71,6 +85,13 @@ function accountToolbar() {
     if (error) throw error
   })
   details.append(summary, account, errorText, actions)
+  if (promptLoadFailed) {
+    const warning = document.createElement('p')
+    warning.setAttribute('role', 'status')
+    warning.textContent = '프롬프트 목록을 확인하지 못했습니다. 기록이 없다는 뜻은 아닙니다. 프롬프트 모음에서 다시 확인해 주세요.'
+    details.append(warning)
+    details.open = true
+  }
   bar.append(label, details)
   document.body.append(bar)
   renderStatus = () => {
@@ -87,11 +108,14 @@ function accountToolbar() {
 }
 
 async function start() {
-  const loading = accessPanel('포털 연결 중', 'Supabase에서 기록을 불러옵니다.')
+  showStartupPanel('포털 연결 중', 'Supabase에서 기록을 불러옵니다.')
   const { data, error } = await client.auth.getSession()
   if (error) throw error
-  loading.gate.remove()
-  const session = data.session || await signIn(client)
+  let session = data.session
+  if (!session) {
+    finishStartup()
+    session = await signIn(client)
+  }
   client.auth.onAuthStateChange((event, next) => {
     if (event === 'SIGNED_OUT' || (next && next.user.id !== session.user.id)) {
       prompts?.stop()
@@ -111,26 +135,35 @@ async function start() {
     remoteChanged = true
     renderStatus()
   }
-  const fetching = accessPanel('기록 불러오는 중', '클라우드 연결을 확인합니다.')
+  showStartupPanel('기록 불러오는 중', '클라우드 연결을 확인합니다.')
   await cloud.load()
-  fetching.gate.remove()
   const promptPage = location.pathname === '/' || location.pathname === '/index.html' || location.pathname.startsWith('/prompt-collection');
   prompts = createPromptTransport(client, fetch, () => channel?.postMessage({ userId: session.user.id, namespace: 'prompt-collection' }));
   globalThis.PortalPromptApi = prompts;
   if (promptPage) {
-    try { await prompts.list(); } catch (error) {
-      if (location.pathname.startsWith('/prompt-collection')) throw error;
-      console.warn('프롬프트 개수를 불러오지 못했습니다. 다른 도구는 계속 사용할 수 있습니다.');
+    if (location.pathname.startsWith('/prompt-collection')) {
+      await prompts.list()
+    } else {
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(new DOMException('프롬프트 초기 조회 시간이 초과되었습니다.', 'TimeoutError')), OPTIONAL_PROMPT_TIMEOUT_MS)
+      try { await prompts.list({ signal: controller.signal }) }
+      catch {
+        promptLoadFailed = true
+        console.warn('프롬프트 개수를 불러오지 못했습니다. 다른 도구는 계속 사용할 수 있습니다.')
+      } finally { clearTimeout(timeout) }
     }
   }
   installGlobals()
   if (!cloud.has('settings', 'cloud-migration-reviewed')) {
+    finishStartup()
     await migrationPanel(cloud)
+    showStartupPanel('포털 준비 중', '설정을 확인합니다.')
     await cloud.write('settings', 'cloud-migration-reviewed', '1')
   }
   accountToolbar()
   // Public HTML tools keep their existing script order, after authentication/hydration.
-  for (const placeholder of document.querySelectorAll('script[data-cloud-src]')) {
+  const placeholders = document.querySelectorAll('script[data-cloud-src]')
+  for (const placeholder of placeholders) {
     await new Promise((resolve, reject) => {
       const script = document.createElement('script')
       script.src = placeholder.dataset.cloudSrc
@@ -139,11 +172,13 @@ async function start() {
       placeholder.replaceWith(script)
     })
   }
+  if (placeholders.length || !document.getElementById('root')) finishStartup()
   return cloud
 }
 
 export const ready = externalConnectionsAllowed ? start().catch(error => {
   const failure = accessPanel('연결을 확인해 주세요', '클라우드에 연결할 수 없어 포털을 시작하지 못했습니다.')
+  finishStartup()
   failure.status.textContent = error.message
   const retry = document.createElement('button')
   retry.textContent = '다시 연결'
