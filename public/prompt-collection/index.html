@@ -15,7 +15,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/shared/css/project-shell.css?v=portal2" />
-    <link rel="stylesheet" href="/prompt-collection/css/app.css?v=portal2" />
+    <link rel="stylesheet" href="/prompt-collection/css/app.css?v=library1" />
   <link rel="stylesheet" href="/shared/cloud.css" />
   <link rel="stylesheet" href="/shared/css/workspace-embed.css"><script src="/shared/js/workspace-embed.js" defer></script>
 </head>
@@ -66,7 +66,7 @@
           <span class="nav-item__label project-nav-item__label">포털 홈</span>
         </a>
         <p class="sidebar-note project-sidebar-note">
-          카드 클릭으로 편집 · 편집 화면에서 <strong>본문 복사</strong>로 바로 붙여넣기.
+          프롬프트 카드에서 본문을 바로 복사할 수 있어요.
         </p>
         <button
           type="button"
@@ -93,21 +93,49 @@
             ☰
           </button>
           <a class="btn btn--hub" href="/" title="cxr542 포털 홈">← 포털</a>
-          <input type="search" id="search" placeholder="🔍 제목·프롬프트 검색…" autocomplete="off" />
-          <button type="button" class="btn" id="btn-export">JSON보내기</button>
-          <label class="btn">
-            JSON 가져오기
+          <div class="project-toolbar__actions">
+            <button type="button" class="btn" id="btn-export">JSON 백업</button>
+            <button type="button" class="btn" id="btn-import">JSON 가져오기</button>
             <input type="file" id="import-file" accept="application/json,.json" hidden />
-          </label>
-          <button type="button" class="btn btn--primary" id="btn-new">✨ 새 프롬프트</button>
+            <button type="button" class="btn btn--primary" id="btn-new">+ 새 프롬프트</button>
+          </div>
         </div>
-        <div class="content project-content" id="content"></div>
+        <main class="content project-content">
+          <div class="prompt-library" id="library" hidden>
+            <section class="library-search" aria-labelledby="library-title">
+              <h2 id="library-title">나만의 프롬프트</h2>
+              <div class="library-search__field" role="search">
+                <span class="library-search__icon" aria-hidden="true"></span>
+                <input type="search" id="search" aria-label="제목이나 본문 검색" placeholder="제목이나 본문 검색" autocomplete="off" />
+              </div>
+              <div class="library-tags" id="tag-filters" role="group" aria-label="태그 필터" hidden></div>
+            </section>
+            <section class="library-section" id="pinned-section" aria-labelledby="pinned-heading" hidden>
+              <div class="library-section__head">
+                <h2 id="pinned-heading">고정한 프롬프트</h2>
+                <button type="button" class="library-link" id="btn-pinned">고정함 보기 <span aria-hidden="true">›</span></button>
+              </div>
+              <div class="prompt-grid prompt-grid--pinned" id="pinned-cards"></div>
+            </section>
+            <section class="library-section" aria-labelledby="list-heading">
+              <div class="library-section__head">
+                <h2 id="list-heading">전체 프롬프트</h2>
+                <select id="sort" aria-label="정렬">
+                  <option value="recent">최근 수정순</option>
+                  <option value="title">제목순</option>
+                </select>
+              </div>
+              <p class="library-status" id="list-status" role="status"></p>
+              <div class="prompt-grid" id="prompt-cards"></div>
+            </section>
+          </div>
+          <div class="prompt-library" id="content"></div>
+        </main>
       </div>
     </div>
-
     <script type="application/portal-script" data-cloud-src="/shared/js/project-shell.js?v=portal2"></script>
-    <script type="application/portal-script" data-cloud-src="/prompt-collection/js/db.js?v=portal2"></script>
-    <script type="application/portal-script" data-cloud-src="/prompt-collection/js/app.js?v=portal2"></script>
+    <script type="application/portal-script" data-cloud-src="/prompt-collection/js/db.js?v=library1"></script>
+    <script type="application/portal-script" data-cloud-src="/prompt-collection/js/app.js?v=library1"></script>
   <script type="module" src="/shared/cloud.js"></script>
   </body>
 </html>
