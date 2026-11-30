@@ -7,6 +7,15 @@
   function view(row) {
     return Object.assign({}, row, { body: row.content, pinned: row.favorite, createdAt: row.created_at, updatedAt: row.updated_at });
   }
+  function normalizeTags(tags) {
+    if (!Array.isArray(tags)) return [];
+    return Array.from(new Set(tags.filter(function (tag) {
+      return typeof tag === "string";
+    }).map(function (tag) {
+      return tag.trim();
+    }).filter(Boolean)));
+  }
+
   async function listPrompts() { return (await api().list()).map(view); }
   async function getPrompt(id) { return view(await api().request('/api/prompts/' + encodeURIComponent(id))); }
   async function putPrompt(prompt) {
@@ -47,7 +56,7 @@
     await api().changed();
   }
   global.PromptCollectionDb = { listPrompts:listPrompts, getPrompt:getPrompt, putPrompt:putPrompt, deletePrompt:deletePrompt,
-    seedIfEmpty:listPrompts, slugFromTitle:function(){return global.crypto.randomUUID();},
+    normalizeTags:normalizeTags, seedIfEmpty:listPrompts, slugFromTitle:function(){return global.crypto.randomUUID();},
     getStorageMode:function(){return Promise.resolve('supabase');},
     exportPayload:function(rows){return {version:2,exportedAt:new Date().toISOString(),prompts:rows};}, importPayload:importPayload };
 })(window);
