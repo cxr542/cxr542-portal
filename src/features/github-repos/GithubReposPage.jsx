@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import './GithubReposPage.css';
 
 import { REPO_CATEGORIES } from './githubReposData';
-import { filterRepoViews, ORIGIN_FILTERS, SORTS, sortRepoViews, toRepoView } from './repoModel';
+import { DEFAULT_SORT, filterRepoViews, ORIGIN_FILTERS, SORTS, sortRepoViews, toRepoView } from './repoModel';
 import { RepoSourceError, selectRepoSource } from './repoSource';
 import { findOrphans, selectMetaStore } from './metaStore.js';
 import { RepoStaleBanner, RepoStatePanel } from './RepoStatePanel.jsx';
@@ -24,7 +24,7 @@ export default function GithubReposPage({ source: sourceProp, metaStore: metaPro
   const meta = useSyncExternalStore(metaStore.subscribe || noSubscribe, metaStore.all, metaStore.all);
   const [load, setLoad] = useState({ status: 'loading', repos: [], syncedAt: null, error: null, verified: null, notice: null, hasLoaded: false });
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const [sort, setSort] = useState('name');
+  const [sort, setSort] = useState(DEFAULT_SORT);
   const [showHidden, setShowHidden] = useState(false);
   const [view, setView] = useState(() => globalThis.PortalStorage?.getItem(VIEW_KEY) === 'list' ? 'list' : 'card');
   const [selected, setSelected] = useState(null);

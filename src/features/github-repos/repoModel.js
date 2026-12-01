@@ -74,17 +74,21 @@ export function filterRepoViews(views, { query = '', category = '전체', origin
       .some(value => String(value || '').toLocaleLowerCase().includes(keyword))));
 }
 
+export const DEFAULT_SORT = 'updated';
+
 export const SORTS = [
+  { id: DEFAULT_SORT, label: '업데이트순' },
   { id: 'name', label: '이름순' },
   { id: 'category', label: '카테고리순' },
   { id: 'pushed', label: '최근 활동순' },
 ];
 
-export function sortRepoViews(views, sort = 'name') {
+export function sortRepoViews(views, sort = DEFAULT_SORT) {
   const byName = (a, b) => a.name.localeCompare(b.name, 'ko', { sensitivity: 'base' });
   const compare = {
     name: byName,
     category: (a, b) => a.category.localeCompare(b.category, 'ko') || byName(a, b),
+    updated: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') || byName(a, b),
     pushed: (a, b) => (b.pushedAt || '').localeCompare(a.pushedAt || '') || byName(a, b),
   }[sort] || byName;
   return [...views].sort((a, b) => Number(b.favorite) - Number(a.favorite) || compare(a, b));

@@ -48,6 +48,16 @@ describe('GitHub repository model', () => {
     expect(sortRepoViews(views, 'pushed').map(r => r.name)).toEqual(['c', 'a', 'b']);
     expect(sortRepoViews(views.slice(0, 2), 'pushed').map(r => r.name)).toEqual(['a', 'b']);
   });
+
+  it.each(['updated', undefined])('sorts by latest update when the sort is %s', sort => {
+    const views = [
+      toRepoView(normalizeGithubRepo(rawRepo({ id: 1, name: 'alpha', updated_at: null }))),
+      toRepoView(normalizeGithubRepo(rawRepo({ id: 2, name: 'beta', updated_at: '2026-11-01T00:00:00Z', pushed_at: '2026-11-30T00:00:00Z' }))),
+      toRepoView(normalizeGithubRepo(rawRepo({ id: 3, name: 'zeta', updated_at: '2026-11-20T00:00:00Z', pushed_at: '2026-10-01T00:00:00Z' }))),
+    ];
+
+    expect(sortRepoViews(views, sort).map(repo => repo.name)).toEqual(['zeta', 'beta', 'alpha']);
+  });
 });
 
 describe('fixture repository source', () => {
