@@ -243,6 +243,88 @@ body.project-app.theme-who-are-you {
   background: rgba(43, 108, 176, 0.12);
 }
 
+.project-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.project-filters select {
+  width: auto;
+  min-width: 7rem;
+  min-height: 2.75rem;
+  margin-bottom: 0;
+}
+
+.project-count {
+  margin: 0 0 0.75rem;
+  color: var(--way-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.project-year + .project-year {
+  margin-top: 2rem;
+}
+
+.project-year > h3 {
+  margin: 0 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--way-border);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-category {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.project-category .muted {
+  margin-left: 0.35rem;
+  font-weight: normal;
+}
+
+.project-table .data-table {
+  min-width: 36rem;
+}
+
+.project-table td:first-child {
+  width: 44%;
+  overflow-wrap: anywhere;
+}
+
+.project-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.project-table .muted {
+  display: block;
+}
+
+.project-entry {
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-entry:hover {
+  text-decoration: underline;
+}
+
+.project-entry:focus-visible,
+.project-table:focus-visible {
+  outline: 2px solid var(--way-gold);
+  outline-offset: 2px;
+}
+
 .muted {
   color: var(--way-muted);
   font-size: 0.75rem;
