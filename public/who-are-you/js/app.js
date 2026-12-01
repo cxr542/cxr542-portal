@@ -4,6 +4,16 @@
   var SIDEBAR_KEY = "who-are-you-sidebar-collapsed";
   var renderSeq = 0;
   var bundleCache = null;
+  var projectFilters = { year: "", category: "" };
+  var PROJECT_CATEGORIES = new Map([
+    ["training", "교육·운영"],
+    ["consulting", "제안·컨설팅"],
+    ["development", "시스템 개발·검증"],
+    ["research", "연구·기술자문"],
+    ["materials", "기술자료·발표"],
+    ["personal", "개인 프로젝트"],
+    ["other", "기타 업무"],
+  ]);
   var state = {
     view: "dashboard",
     editStore: null,
@@ -36,7 +46,7 @@
   function fmtPeriod(start, end, isCurrent) {
     var s = start ? String(start).slice(0, 7).replace("-", ".") : "—";
     var e = isCurrent ? "현재" : end ? String(end).slice(0, 7).replace("-", ".") : "—";
-    return s + " ~ " + e;
+    return escapeHtml(s + " ~ " + e);
   }
 
   function loadBundle() {
@@ -267,47 +277,128 @@
   }
 
   function renderProjectList(b) {
-    var list = filterList(b.projects.slice().sort(byDateDesc), [
-      "projectName",
-      "client",
-      "employer",
-      "tasks",
-      "techStack",
-    ]);
     if (state.editStore === "projects" && (state.isNew || state.editId)) {
       renderProjectForm(b);
       return;
     }
+    var years = Array.from(new Set(b.projects.map(projectYear))).sort(compareProjectYears);
+    if (!years.includes(projectFilters.year)) projectFilters.year = "";
     $("content").innerHTML =
       sectionHead("기술경력", "참여사업·수행업무 (career.sw 기술경력)") +
-      '<div class="table-wrap"><table class="data-table"><thead><tr>' +
-      "<th>참여사업명</th><th>기간</th><th>발주처</th><th>소속사</th><th>직위</th><th>평점</th></tr></thead><tbody>" +
-      list
-        .map(function (p) {
-          return (
-            '<tr class="data-row" data-store="projects" data-id="' +
-            escapeHtml(p.id) +
-            '"><td><strong>' +
-            escapeHtml(p.projectName) +
-            '</strong><br><span class="muted">' +
-            escapeHtml((p.tasks || "").slice(0, 60)) +
-            "</span></td><td>" +
-            fmtPeriod(p.startDate, p.endDate) +
-            "</td><td>" +
-            escapeHtml(p.client || "—") +
-            "</td><td>" +
-            escapeHtml(p.employer || "—") +
-            "</td><td>" +
-            escapeHtml(p.position || "—") +
-            "</td><td>" +
-            starsMini(p.rating) +
-            "</td></tr>"
-          );
-        })
-        .join("") +
-      "</tbody></table></div>" +
-      emptyHint(list.length, "기술경력");
+      '<search class="project-filters" aria-label="기술경력 필터">' +
+      projectSelect("project-year", "연도", "전체 연도", years.map(function (year) {
+        return [year, projectYearLabel(year)];
+      }), projectFilters.year) +
+      projectSelect("project-category", "업무 유형", "전체 업무", PROJECT_CATEGORIES, projectFilters.category) +
+      '<p class="project-count" id="project-count" role="status"></p></search>' +
+      '<div id="project-results"></div>';
+    $("project-year").onchange = function (event) {
+      projectFilters.year = event.target.value;
+      renderProjectResults(b.projects);
+    };
+    $("project-category").onchange = function (event) {
+      projectFilters.category = event.target.value;
+      renderProjectResults(b.projects);
+    };
+    renderProjectResults(b.projects);
+  }
+
+  function projectYear(project) {
+    var start = /^(\d{4})(?:-|$)/.exec(project.startDate || "");
+    var documented = /^\s*(\d{4})년\s+(?:개발|수행|진행)/.exec(project.tasks || "");
+    return (start || documented)?.[1] || "unknown";
+  }
+
+  function projectYearLabel(year) {
+    return year === "unknown" ? "연도 미기재" : year + "년";
+  }
+
+  function compareProjectYears(a, b) {
+    return (Number(b) || 0) - (Number(a) || 0);
+  }
+
+  function projectCategory(project) {
+    if (PROJECT_CATEGORIES.has(project.workCategory)) return project.workCategory;
+    var title = project.projectName || "";
+    var role = (project.position || "").trim() || (project.tasks || "").split(/[.\n]/, 1)[0];
+    if (/^\s*\[개인\]/.test(title) || /개인 (개발|프로토타입|스킬)/.test(role)) return "personal";
+    if (/^\s*\[연구\]/.test(title)) return "research";
+    if (/제안|컨설팅|\bRFI\b/i.test(role)) return "consulting";
+    if (/교육|강의|강사|온보딩|온라인 평가|기술파트너 PoC/i.test(role)) return "training";
+    if (/기술자문|연구 참여|연구원/.test(role) || /기술자문|\s연구(?:용역)?\s*$/.test(title)) return "research";
+    if (/발표|세미나|웨비나|webinar|매뉴얼|자료 작성|표준제안서|제품소개서|sales deck/i.test(role + " " + title)) return "materials";
+    if (/개발|구현|설계|검증|유지보수|PoC/i.test(role)) return "development";
+    if (/\b(?:ISP|ISMP|RFI|BPR)\b|전략수립|기본계획 수립/i.test(title)) return "consulting";
+    if (/교육|강의|온보딩\s*$/.test(title)) return "training";
+    return "other";
+  }
+
+  function projectSelect(id, label, defaultLabel, choices, selected) {
+    var options = [["", defaultLabel]].concat(Array.from(choices)).map(function (entry) {
+      return '<option value="' + escapeHtml(entry[0]) + '"' +
+        (entry[0] === selected ? " selected" : "") + ">" + escapeHtml(entry[1]) + "</option>";
+    });
+    return '<div><label class="field-label" for="' + id + '">' + label + '</label>' +
+      '<select class="field-input" id="' + id + '">' + options.join("") + "</select></div>";
+  }
+
+  function renderProjectResults(projects) {
+    var list = filterList(projects, [
+      "projectName",
+      "client",
+      "employer",
+      "position",
+      "tasks",
+      "techStack",
+    ]).slice().sort(byDateDesc);
+    var groups = new Map();
+    var count = 0;
+    list.forEach(function (project) {
+      var year = projectYear(project);
+      var category = projectCategory(project);
+      if (projectFilters.year && projectFilters.year !== year) return;
+      if (projectFilters.category && projectFilters.category !== category) return;
+      if (!groups.has(year)) groups.set(year, new Map());
+      var categories = groups.get(year);
+      if (!categories.has(category)) categories.set(category, []);
+      categories.get(category).push(project);
+      count += 1;
+    });
+    $("project-count").textContent = count + "건";
+    $("project-results").innerHTML = Array.from(groups.keys()).sort(compareProjectYears).map(function (year) {
+      var categories = groups.get(year);
+      var yearLabel = projectYearLabel(year);
+      var tables = Array.from(PROJECT_CATEGORIES).filter(function (entry) {
+        return categories.has(entry[0]);
+      }).map(function (entry) {
+        return projectTable(year, yearLabel, entry[0], entry[1], categories.get(entry[0]));
+      }).join("");
+      return '<section class="project-year"><h3>' + yearLabel + "</h3>" + tables + "</section>";
+    }).join("") || (projects.length
+      ? '<p class="empty">조건에 맞는 기술경력이 없습니다.</p>'
+      : emptyHint(0, "기술경력"));
     bindListClicks("projects");
+  }
+
+  function projectTable(year, yearLabel, category, label, projects) {
+    var headingId = "project-group-" + year + "-" + category;
+    var rows = projects.map(function (p) {
+      return '<tr class="data-row" data-store="projects" data-id="' + escapeHtml(p.id) + '">' +
+        '<td><button type="button" class="project-entry">' + escapeHtml(p.projectName) + "</button>" +
+        '<span class="muted">' + escapeHtml((p.tasks || "").slice(0, 60)) + "</span></td>" +
+        "<td>" + fmtPeriod(p.startDate, p.endDate) + "</td>" +
+        "<td>" + escapeHtml(p.client || "—") + "</td>" +
+        "<td>" + escapeHtml(p.employer || "—") + "</td>" +
+        "<td>" + escapeHtml(p.position || "—") + "</td>" +
+        "<td>" + starsMini(p.rating) + "</td></tr>";
+    }).join("");
+    return '<h4 class="project-category" id="' + headingId + '">' + label +
+      ' <span class="muted">' + projects.length + "건</span></h4>" +
+      '<div class="table-wrap project-table" role="region" tabindex="0" aria-label="' + yearLabel + " " + label + '">' +
+      '<table class="data-table" aria-labelledby="' + headingId + '"><thead><tr>' +
+      '<th scope="col">참여사업명</th><th scope="col">기간</th><th scope="col">발주처</th>' +
+      '<th scope="col">소속사</th><th scope="col">직위</th><th scope="col">평점</th>' +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
 
   function starsMini(r) {
@@ -639,6 +730,7 @@
     $("content").innerHTML = formWrap(
       state.isNew ? "기술경력 추가" : "기술경력 수정",
       field("참여사업명", "f-pn", d.projectName) +
+        projectSelect("f-work-category", "업무 유형", "자동 분류", PROJECT_CATEGORIES, d.workCategory || "") +
         '<div class="field-row">' +
         field("참여 시작", "f-ps", d.startDate, "month") +
         field("참여 종료", "f-pe", d.endDate, "month") +
@@ -659,6 +751,7 @@
     bindForm(function () {
       saveListItem("projects", {
         projectName: $("f-pn").value.trim(),
+        workCategory: $("f-work-category").value,
         startDate: $("f-ps").value,
         endDate: $("f-pe").value,
         client: $("f-client").value.trim(),
