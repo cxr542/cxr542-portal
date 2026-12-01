@@ -86,48 +86,51 @@
     return global.PortalCloud.write("how-many-points", id, null);
   }
 
-  function clearAll() {
-    return global.PortalCloud.clear("how-many-points");
+  function prepareImport(items, existing) {
+    var ratings = new Map(existing.map(function (item) { return [item.id, item]; }));
+    var ids = Object.create(null);
+    var watchaIds = new Map();
+    existing.forEach(function (item) {
+      ids[item.id] = true;
+      if (item.externalId) watchaIds.set(item.externalId, item.id);
+    });
+    var imported = items.map(function (raw) {
+      var externalId = raw.externalId || raw.watchaId;
+      var existingId = (externalId && watchaIds.get(externalId)) || raw.id;
+      var item = normalizeItem(Object.assign({}, raw, { id: existingId, _mergeId: undefined }), ids);
+      if (typeof item.id !== "string" || !item.id.trim()) {
+        throw new TypeError("Invalid rating ID");
+      }
+      var previous = ratings.get(item.id);
+      if (previous && externalId) {
+        item.createdAt = previous.createdAt;
+        item.posterUrl = item.posterUrl || previous.posterUrl;
+      }
+      item.updatedAt = new Date().toISOString();
+      ratings.set(item.id, item);
+      ids[item.id] = true;
+      if (externalId) watchaIds.set(externalId, item.id);
+      return item;
+    });
+    return imported;
   }
 
-  function buildIdMap(list) {
-    var map = {};
-    list.forEach(function (r) {
-      map[r.id] = true;
-      if (r.externalId) map["watcha-" + r.externalId] = r.id;
-    });
-    return map;
+  async function finishWrites(writes) {
+    var results = await Promise.allSettled(writes);
+    var failed = results.find(function (result) { return result.status === "rejected"; });
+    if (failed) throw failed.reason;
   }
 
-  function importItems(items, replace) {
-    if (!Array.isArray(items)) return Promise.reject(new Error("invalid"));
-    var run = replace ? clearAll() : Promise.resolve();
-    return run.then(function () {
-      return listRatings().then(function (existing) {
-        var idMap = buildIdMap(existing);
-        return Promise.all(
-          items.map(function (raw) {
-            var ext = raw.externalId || raw.watchaId;
-            var mergeId = ext && idMap["watcha-" + ext] ? idMap["watcha-" + ext] : null;
-            if (mergeId) raw._mergeId = mergeId;
-            var item = normalizeItem(raw, idMap);
-            idMap[item.id] = true;
-            if (item.externalId) idMap["watcha-" + item.externalId] = item.id;
-            item.updatedAt = new Date().toISOString();
-            if (mergeId) {
-              return getRating(mergeId).then(function (prev) {
-                if (prev) {
-                  item.createdAt = prev.createdAt;
-                  if (!item.posterUrl && prev.posterUrl) item.posterUrl = prev.posterUrl;
-                }
-                return putRating(item);
-              });
-            }
-            return putRating(item);
-          })
-        );
-      });
-    });
+  async function importItems(items, replace) {
+    if (!Array.isArray(items)) throw new TypeError("Invalid ratings");
+    var existing = await listRatings();
+    var imported = prepareImport(items, replace ? [] : existing);
+    var byId = new Map(imported.map(function (item) { return [item.id, item]; }));
+    await finishWrites(Array.from(byId.values(), putRating));
+    if (replace) {
+      var obsolete = existing.filter(function (item) { return !byId.has(item.id); });
+      await finishWrites(obsolete.map(function (item) { return deleteRating(item.id); }));
+    }
   }
 
   function exportPayload(ratings) {
