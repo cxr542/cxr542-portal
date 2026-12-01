@@ -17,6 +17,8 @@
     other: "📦",
   };
   var renderSeq = 0;
+  var renderedView = null;
+  var importPending = false;
   var state = {
     view: "library",
     typeFilter: "all",
@@ -56,19 +58,6 @@
     }
     html += '<span class="stars__num">' + (r ? r.toFixed(1) : "—") + "</span></span>";
     return html;
-  }
-
-  function posterStyle(item) {
-    if (item.posterUrl) {
-      return (
-        'background-image:url("' +
-        escapeHtml(item.posterUrl).replace(/"/g, "") +
-        '")'
-      );
-    }
-    var hues = { movie: "340", series: "220", book: "35", webtoon: "280", other: "160" };
-    var h = hues[item.contentType] || "200";
-    return "background:linear-gradient(145deg,hsl(" + h + " 55% 28%),hsl(" + h + " 40% 18%))";
   }
 
   function filterList(list) {
@@ -124,110 +113,88 @@
     return Math.round((sum / rated.length) * 10) / 10;
   }
 
-  function updateNavCounts(list) {
-    var c = countByType(list);
-    var allEl = $("nav-count-all");
-    if (allEl) allEl.textContent = String(c.all);
-    ["movie", "series", "book", "webtoon"].forEach(function (t) {
-      var el = $("nav-count-" + t);
-      if (el) el.textContent = String(c[t]);
-    });
-  }
-
   function renderTypeChips(list) {
     var nav = $("type-filter");
-    if (!nav || state.view !== "library") {
-      if (nav) nav.hidden = true;
-      return;
+    var counts = countByType(list);
+    if (!nav.children.length) {
+      ["all"].concat(HowManyPointsDb.CONTENT_TYPES).forEach(function (type) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "type-chip";
+        button.dataset.type = type;
+        button.append((type === "all" ? "전체" : TYPE_LABEL[type]) + " ");
+        var count = document.createElement("span");
+        count.className = "type-chip__n";
+        button.append(count);
+        button.onclick = function () {
+          state.typeFilter = type;
+          render();
+        };
+        nav.append(button);
+      });
     }
-    nav.hidden = false;
-    var c = countByType(list);
-    var chips = [
-      { id: "all", label: "전체" },
-      { id: "movie", label: TYPE_LABEL.movie },
-      { id: "series", label: TYPE_LABEL.series },
-      { id: "book", label: TYPE_LABEL.book },
-      { id: "webtoon", label: TYPE_LABEL.webtoon },
-    ];
-    nav.innerHTML = chips
-      .map(function (ch) {
-        var active = state.typeFilter === ch.id;
-        return (
-          '<button type="button" class="type-chip' +
-          (active ? " is-active" : "") +
-          '" data-type="' +
-          ch.id +
-          '">' +
-          escapeHtml(ch.label) +
-          ' <span class="type-chip__n">' +
-          c[ch.id] +
-          "</span></button>"
-        );
-      })
-      .join("");
-    nav.querySelectorAll(".type-chip").forEach(function (btn) {
-      btn.onclick = function () {
-        state.typeFilter = btn.getAttribute("data-type");
-        render();
-      };
-    });
+    for (var button of nav.children) {
+      var type = button.dataset.type;
+      var active = state.typeFilter === type;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+      button.lastElementChild.textContent = String(counts[type]);
+    }
   }
 
-  function renderLibrary(list) {
-    list = sortList(filterList(list));
+  function clearLibraryFilters() {
+    state.typeFilter = "all";
+    state.search = "";
+    $("search").value = "";
+  }
+
+  function renderLibrary(all) {
+    var list = sortList(filterList(all));
     var avg = avgRating(list);
-    var meta =
-      '<p class="list-meta list-meta--context">⭐ <strong>내 평가</strong> · ' +
-      list.length +
-      "건" +
-      (avg ? ' · 평균 <strong class="accent">' + avg + "</strong>점" : "") +
-      "</p>";
+    $("list-meta").textContent =
+      (state.search || state.typeFilter !== "all" ? "검색 결과 " + list.length + " / " + all.length : "전체 " + all.length) +
+      "건" + (avg === null ? "" : " · 평균 " + avg.toFixed(1) + "점");
+
+    if (!list.length && (state.search || state.typeFilter !== "all")) {
+      $("content").innerHTML =
+        '<section class="empty-panel"><h3>조건에 맞는 평가가 없어요</h3>' +
+        '<p>검색어를 바꾸거나 전체 평가를 확인해 보세요.</p>' +
+        '<button type="button" class="btn" id="clear-filters">검색·필터 초기화</button></section>';
+      $("clear-filters").onclick = function () {
+        clearLibraryFilters();
+        $("search").focus();
+        render();
+      };
+      return;
+    }
 
     if (!list.length) {
       $("content").innerHTML =
-        meta +
-        '<div class="empty empty--watcha">' +
-        '<p class="empty__eyebrow">왓챠피디아 평점 이관</p>' +
-        "<h2>이전에 남긴 별점을 먼저 가져오세요.</h2>" +
-        "<p>왓챠피디아에서 CSV를 만든 뒤 가져오면, 이후 평점은 이곳에서 계속 추가하고 JSON으로 백업할 수 있습니다.</p>" +
-        '<div class="empty__actions">' +
-        '<button type="button" class="btn btn--primary" id="empty-open-import">왓챠 평점 가져오기</button>' +
-        '<button type="button" class="btn" id="empty-open-new">직접 평가 추가</button>' +
-        "</div>" +
-        '<p class="empty__note">평가 기록은 로그인한 Supabase 계정에 저장됩니다. 같은 계정으로 다른 기기에서도 이어서 사용할 수 있고, JSON으로 백업할 수도 있어요.</p>' +
-        "</div>";
+        '<section class="empty-panel"><h3>아직 남긴 평가가 없어요</h3>' +
+        '<p>첫 평가를 남기거나 왓챠피디아 CSV와 JSON 백업에서 기록을 가져올 수 있어요.</p>' +
+        '<button type="button" class="btn" id="empty-open-import">평가 가져오기</button></section>';
       $("empty-open-import").onclick = function () {
         state.view = "import";
-        render();
-      };
-      $("empty-open-new").onclick = function () {
-        state.view = "edit";
-        state.isNew = true;
-        state.editId = null;
-        state.draft = null;
         render();
       };
       return;
     }
 
     $("content").innerHTML =
-      meta +
       '<div class="rating-grid">' +
       list
         .map(function (item) {
           return (
-            '<article class="rating-card" data-id="' +
-            escapeHtml(item.id) +
-            '">' +
-            '<div class="rating-card__poster" style="' +
-            posterStyle(item) +
-            '"><span class="rating-card__type">' +
-            escapeHtml(TYPE_ICON[item.contentType] || "📦") +
-            "</span></div>" +
+            '<article class="rating-card">' +
+            '<div class="rating-card__poster" data-type="' + escapeHtml(item.contentType) + '" aria-hidden="true">' +
+            (item.posterUrl
+              ? '<img src="' + escapeHtml(item.posterUrl) + '" alt="" loading="lazy" decoding="async" />'
+              : "") +
+            '<span class="rating-card__icon">' + escapeHtml(TYPE_ICON[item.contentType] || "📦") + "</span></div>" +
             '<div class="rating-card__body">' +
-            '<h3 class="rating-card__title">' +
-            escapeHtml(item.title) +
-            "</h3>" +
+            '<p class="rating-card__category">' + escapeHtml(TYPE_LABEL[item.contentType] || TYPE_LABEL.other) + "</p>" +
+            '<h3 class="rating-card__title"><button type="button" class="rating-card__open" data-id="' +
+            escapeHtml(item.id) + '">' + escapeHtml(item.title) + "</button></h3>" +
             (item.year
               ? '<p class="rating-card__year">' + escapeHtml(String(item.year)) + "</p>"
               : "") +
@@ -241,9 +208,12 @@
         .join("") +
       "</div>";
 
-    $("content").querySelectorAll(".rating-card").forEach(function (card) {
-      card.onclick = function () {
-        state.editId = card.getAttribute("data-id");
+    $("content").querySelectorAll(".rating-card__poster img").forEach(function (image) {
+      image.addEventListener("error", function () { image.hidden = true; });
+    });
+    $("content").querySelectorAll(".rating-card__open").forEach(function (button) {
+      button.onclick = function () {
+        state.editId = button.dataset.id;
         state.isNew = false;
         state.draft = null;
         state.view = "edit";
@@ -331,7 +301,17 @@
   function renderImport() {
     $("content").innerHTML =
       '<div class="import-panel">' +
-      "<h2>📥 왓챠피디아에서 가져오기</h2>" +
+      '<section class="data-panel" aria-labelledby="data-files-heading">' +
+      '<h3 id="data-files-heading">파일 가져오기·내보내기</h3>' +
+      '<p>다른 기기로 옮기거나 별도로 보관하려면 JSON 백업을 사용하세요.</p>' +
+      '<div class="import-actions">' +
+      '<button type="button" class="btn btn--primary" id="pick-csv">왓챠 CSV 가져오기</button>' +
+      '<button type="button" class="btn" id="pick-json">JSON 가져오기</button>' +
+      '<button type="button" class="btn" id="btn-export">JSON 내보내기</button>' +
+      '<input type="file" id="import-csv" accept=".csv,text/csv" hidden />' +
+      '<input type="file" id="import-json" accept="application/json,.json" hidden />' +
+      '</div></section>' +
+      '<details class="import-details"><summary>왓챠피디아에서 CSV 만드는 방법</summary>' +
       '<div class="import-faq import-faq--err">' +
       "<h3>🚫 <code>403 Forbidden</code> — 전체 공개·내 평가 페이지인데도?</h3>" +
       "<p>설정은 맞습니다. <strong>왓챠가 비공식 API를 막은 경우</strong>가 많습니다 (2025~). 사용자 잘못이 아닙니다.</p>" +
@@ -380,19 +360,18 @@
       "<li>경고에 나온 문구를 입력줄에 손으로 입력 → Enter</li>" +
       "<li>다시 <kbd>Ctrl</kbd>+<kbd>V</kbd> → Enter</li>" +
       "</ol></details>" +
-      '<div class="import-step-card"><span class="import-step-card__n">마지막</span>' +
-      "<p>CSV를 아래 <strong>왓챠 CSV 가져오기</strong>로 선택</p></div>" +
-      '<details class="import-details"><summary>복사 버튼이 안 될 때</summary>' +
+      '<details class="import-details" id="watcha-fallback-details"><summary>복사 버튼이 안 될 때</summary>' +
       '<p class="import-panel__note">아래 칸을 클릭 → <kbd>Ctrl</kbd>+<kbd>A</kbd> 전체 선택 → <kbd>Ctrl</kbd>+<kbd>C</kbd> 복사</p>' +
       '<textarea class="watcha-script-fallback" id="watcha-script-fallback" readonly hidden placeholder="스크립트 불러오는 중…"></textarea>' +
       '<button type="button" class="btn" id="btn-load-watcha-script">스크립트 칸에 불러오기</button></details>' +
       '<p class="import-panel__note import-panel__note--muted">ℹ️ <code>Images loaded lazily…</code> 메시지는 왓챠 페이지 일반 알림이라 무시해도 됩니다.</p>' +
       '<p class="import-panel__warn">⚠️ 왓챠 사이트가 바뀌면 스크립트가 멈출 수 있습니다. <a href="https://github.com/erinyskim/watchapedia-export" target="_blank" rel="noopener">원본 저장소</a></p>' +
       '<p class="import-panel__note">영화·TV(시리즈)만 CSV에 들어갑니다. 책·웹툰은 앱에서 직접 입력하세요.</p>' +
-      '<div class="import-actions">' +
-      '<label class="btn btn--primary">왓챠 CSV 가져오기<input type="file" id="import-csv" accept=".csv,text/csv" hidden /></label>' +
-      '<label class="btn">JSON 가져오기<input type="file" id="import-json" accept="application/json,.json" hidden /></label>' +
-      "</div></div>";
+      "</details></div>";
+
+    $("btn-export").onclick = exportJson;
+    bindImportFile("csv");
+    bindImportFile("json");
 
     $("btn-copy-watcha-script").onclick = function () {
       var btn = $("btn-copy-watcha-script");
@@ -400,8 +379,7 @@
         window.alert(
           "자동 복사에 실패했습니다.\n「복사가 안 될 때」를 펼쳐 「스크립트 칸에 불러오기」를 누른 뒤 Ctrl+A, Ctrl+C 하세요."
         );
-        var det = document.querySelector(".import-details");
-        if (det) det.open = true;
+        $("watcha-fallback-details").open = true;
       });
     };
     $("btn-load-watcha-script").onclick = function () {
@@ -420,64 +398,75 @@
           window.alert("스크립트를 불러오지 못했습니다. 새로고침 후 다시 시도하세요.");
         });
     };
-    $("import-csv").onchange = function (e) {
-      var f = e.target.files && e.target.files[0];
-      if (!f) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        try {
-          var items = HowManyPointsWatchaImport.parseWatchaCsv(reader.result);
-          if (!items.length) {
-            window.alert("CSV에서 항목을 찾지 못했습니다.");
-            return;
-          }
-          var merge = !window.confirm(
-            items.length +
-              "건을 가져옵니다.\n\n확인 = 기존 데이터와 병합(같은 왓챠 ID는 덮어쓰기)\n취소 = 전체 교체 후 가져오기"
-          );
-          HowManyPointsDb.importItems(items, !merge).then(function () {
-            state.view = "library";
-            render();
-            if (window.ProjectShell) {
-              ProjectShell.notifyTaskDone({
-                module: "너는몇점?",
-                action: "왓챠 CSV 가져오기 완료",
-                title: items.length + "건 반영",
-              });
-            }
-            window.alert(items.length + "건을 반영했습니다.");
-          });
-        } catch (err) {
-          console.error(err);
-          window.alert("CSV 처리 중 오류가 났습니다.");
-        }
-      };
-      reader.readAsText(f, "UTF-8");
-      e.target.value = "";
+  }
+
+  function setImportStatus(message) {
+    $("import-status").textContent = message;
+  }
+
+  function bindImportFile(format) {
+    var input = $("import-" + format);
+    var button = $("pick-" + format);
+    button.onclick = function () {
+      if (!importPending) input.click();
     };
-    $("import-json").onchange = function (e) {
-      var f = e.target.files && e.target.files[0];
-      if (!f) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        try {
-          var data = JSON.parse(reader.result);
-          var replace = window.confirm("기존 데이터를 모두 지우고 가져올까요?\n취소 = 병합");
-          HowManyPointsDb.importPayload(data, replace).then(function () {
-            state.view = "library";
-            render();
-          });
-        } catch (err) {
-          window.alert("JSON 형식이 올바르지 않습니다.");
+    input.onchange = async function () {
+      var file = input.files[0];
+      input.value = "";
+      if (!file || importPending) return;
+      importPending = true;
+      setImportStatus("");
+      button.disabled = true;
+      try {
+        var text = await file.text();
+        var data = format === "csv" ? null : JSON.parse(text);
+        var items = format === "csv" ? HowManyPointsWatchaImport.parseWatchaCsv(text) : data?.ratings;
+        if (!Array.isArray(items) || !items.every(function (item) {
+          return item && typeof item.title === "string" && item.title.trim();
+        })) {
+          setImportStatus("평가 파일의 형식을 확인해 주세요.");
+          return;
         }
-      };
-      reader.readAsText(f);
-      e.target.value = "";
+        if (!items.length) {
+          setImportStatus("파일에 가져올 평가가 없어요.");
+          return;
+        }
+        if (!button.isConnected || state.view !== "import") return;
+
+        var dialog = $("import-dialog");
+        $("import-dialog-name").textContent = file.name + " · " + items.length + "건";
+        dialog.returnValue = "cancel";
+        var choice = await new Promise(function (resolve) {
+          dialog.addEventListener("close", function () { resolve(dialog.returnValue); }, { once: true });
+          dialog.showModal();
+        });
+        if (choice !== "merge" && choice !== "replace") return;
+        await HowManyPointsDb.importItems(items, choice === "replace");
+
+        clearLibraryFilters();
+        state.view = "library";
+        render();
+        setImportStatus(items.length + "건의 평가를 가져왔어요.");
+        if (format === "csv" && window.ProjectShell) {
+          ProjectShell.notifyTaskDone({
+            module: "너는몇점?",
+            action: "왓챠 CSV 가져오기 완료",
+            title: items.length + "건 반영",
+          });
+        }
+      } catch (error) {
+        console.error(error);
+        setImportStatus(error instanceof SyntaxError ? "JSON 파일의 형식을 확인해 주세요." : "가져오기를 완료하지 못했어요. 저장된 평가와 파일을 확인한 뒤 다시 시도해 주세요.");
+      } finally {
+        importPending = false;
+        button.disabled = false;
+        if (button.isConnected && state.view === "import") button.focus();
+      }
     };
   }
 
   function ratingPickerHtml(value) {
-    var html = '<div class="rating-picker" id="rating-picker">';
+    var html = '<div class="rating-picker" id="rating-picker" role="group" aria-labelledby="rating-label">';
     for (var half = 1; half <= 10; half++) {
       var v = half / 2;
       html +=
@@ -485,10 +474,8 @@
         (value === v ? " is-selected" : "") +
         '" data-rating="' +
         v +
-        '" title="' +
+        '" aria-pressed="' + (value === v) + '" aria-label="' + v + '점">' +
         v +
-        '점">' +
-        "★" +
         "</button>";
     }
     html += "</div>";
@@ -500,8 +487,10 @@
     if (!picker) return;
     picker.querySelectorAll(".rating-picker__btn").forEach(function (btn) {
       btn.onclick = function () {
-        state.draft.rating = Number(btn.getAttribute("data-rating"));
+        syncDraft();
+        state.draft.rating = Number(btn.dataset.rating);
         renderEditForm();
+        $("rating-picker").querySelector(".is-selected").focus();
       };
     });
   }
@@ -527,36 +516,36 @@
       (state.isNew ? "✨ 새 평가" : escapeHtml(d.title)) +
       "</h2>" +
       (d.rating ? '<div class="edit-form__stars">' + starsHtml(d.rating) + "</div>" : "") +
-      '<label class="field-label">제목</label>' +
+      '<label class="field-label" for="f-title">제목</label>' +
       '<input class="field-input" id="f-title" type="text" value="' +
       escapeHtml(d.title || "") +
       '" />' +
-      '<label class="field-label">부제·원제 (선택)</label>' +
+      '<label class="field-label" for="f-title-alt">부제·원제 (선택)</label>' +
       '<input class="field-input" id="f-title-alt" type="text" value="' +
       escapeHtml(d.titleAlt || "") +
       '" />' +
-      '<label class="field-label">종류</label>' +
+      '<label class="field-label" for="f-type">종류</label>' +
       '<select class="field-input" id="f-type">' +
       typeOptions +
       "</select>" +
       '<div class="field-row">' +
-      '<div><label class="field-label">연도</label><input class="field-input" id="f-year" type="number" min="1900" max="2100" value="' +
+      '<div><label class="field-label" for="f-year">연도</label><input class="field-input" id="f-year" type="number" min="1900" max="2100" value="' +
       (d.year || "") +
       '" /></div>' +
-      '<div><label class="field-label">본 날짜</label><input class="field-input" id="f-watched" type="date" value="' +
+      '<div><label class="field-label" for="f-watched">본 날짜</label><input class="field-input" id="f-watched" type="date" value="' +
       (d.watchedAt ? String(d.watchedAt).slice(0, 10) : "") +
       '" /></div></div>' +
-      '<label class="field-label">감독·작가 (선택)</label>' +
+      '<label class="field-label" for="f-directors">감독·작가 (선택)</label>' +
       '<input class="field-input" id="f-directors" type="text" value="' +
       escapeHtml(d.directors || "") +
       '" />' +
-      '<label class="field-label">포스터 URL (선택)</label>' +
+      '<label class="field-label" for="f-poster">포스터 URL (선택)</label>' +
       '<input class="field-input" id="f-poster" type="url" placeholder="https://…" value="' +
       escapeHtml(d.posterUrl || "") +
       '" />' +
-      '<label class="field-label">평점 (0.5~5)</label>' +
+      '<p class="field-label" id="rating-label">평점 (0.5~5)</p>' +
       ratingPickerHtml(d.rating) +
-      '<label class="field-label">한줄평·리뷰</label>' +
+      '<label class="field-label" for="f-review">한줄평·리뷰</label>' +
       '<textarea class="field-textarea" id="f-review" placeholder="감상을 남겨 보세요">' +
       escapeHtml(d.review || "") +
       "</textarea>" +
@@ -643,8 +632,9 @@
     save(state.draft.id);
   }
 
-  function loadEdit() {
-    HowManyPointsDb.getRating(state.editId).then(function (item) {
+  function loadEdit(seq) {
+    return HowManyPointsDb.getRating(state.editId).then(function (item) {
+      if (seq !== renderSeq) return;
       if (!item) {
         state.view = "library";
         render();
@@ -656,6 +646,7 @@
   }
 
   function newRating() {
+    setImportStatus("");
     state.isNew = true;
     state.editId = null;
     state.draft = {
@@ -676,19 +667,31 @@
 
   function render() {
     var seq = ++renderSeq;
-    if (window.ProjectShell) {
-      ProjectShell.setActiveView(state.view === "edit" ? "sketch" : state.view);
+    var view = state.view;
+    var isLibrary = view === "library";
+    var heading = $("view-heading");
+    heading.textContent = {
+      library: "내 평가",
+      edit: state.isNew ? "평가 추가" : "평가 편집",
+      stats: "통계",
+      import: "가져오기·백업",
+    }[view];
+    $("library-controls").hidden = !isLibrary;
+    $("btn-new").hidden = !isLibrary;
+    if (window.ProjectShell) ProjectShell.setActiveView(view);
+    if (renderedView !== null && view !== renderedView) {
+      $("content").replaceChildren();
+      heading.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     }
-    var sortEl = $("sort-select");
-    if (sortEl && sortEl.value !== state.sort) sortEl.value = state.sort;
+    renderedView = view;
 
     HowManyPointsDb.listRatings()
       .then(function (list) {
         if (seq !== renderSeq) return;
-        updateNavCounts(list);
-        renderTypeChips(list);
+        $("nav-count-all").textContent = String(list.length);
         if (state.view === "edit") {
-          if (!state.draft && !state.isNew) loadEdit();
+          if (!state.draft && !state.isNew) return loadEdit(seq);
           else renderEditForm();
           return;
         }
@@ -700,9 +703,11 @@
           renderStats(list);
           return;
         }
+        renderTypeChips(list);
         renderLibrary(list);
       })
       .catch(function (err) {
+        if (seq !== renderSeq) return;
         console.error(err);
         $("content").innerHTML = '<p class="empty">목록을 불러오지 못했습니다.</p>';
       });
@@ -720,6 +725,9 @@
       a.download = "how-many-points-" + new Date().toISOString().slice(0, 10) + ".json";
       a.click();
       URL.revokeObjectURL(url);
+    }).catch(function (error) {
+      console.error(error);
+      setImportStatus("JSON 백업을 만들지 못했어요.");
     });
   }
 
@@ -744,11 +752,9 @@
     document.querySelectorAll(".nav-item[data-view]").forEach(function (btn) {
       btn.onclick = function () {
         var next = btn.getAttribute("data-view");
-        if (next === "library") {
-          var tf = btn.getAttribute("data-type-filter");
-          if (tf) state.typeFilter = tf;
-        }
-        if (next === "edit" && !state.editId && !state.isNew) {
+        setImportStatus("");
+        if (next === "library") clearLibraryFilters();
+        if (next === "edit") {
           newRating();
           return;
         }
@@ -772,23 +778,6 @@
       };
     }
     $("btn-new").onclick = newRating;
-    $("btn-export").onclick = exportJson;
-    $("import-json-toolbar").onchange = function (e) {
-      var f = e.target.files && e.target.files[0];
-      if (!f) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        try {
-          var data = JSON.parse(reader.result);
-          var replace = window.confirm("기존 데이터를 모두 지우고 가져올까요?\n취소 = 병합");
-          HowManyPointsDb.importPayload(data, replace).then(render);
-        } catch (err) {
-          window.alert("JSON 형식이 올바르지 않습니다.");
-        }
-      };
-      reader.readAsText(f);
-      e.target.value = "";
-    };
   }
 
   HowManyPointsDb.getStorageMode()
