@@ -1,7 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import EnvironmentBadge from './EnvironmentBadge';
+import { NavVisibilityModal } from './NavVisibilityModal';
+import { NAV_IDS } from '../constants/portalNav';
 import { RELEASE_NOTES_LABEL, RELEASE_NOTES_MODULE_ID } from '../constants/releaseNotes';
 import { getWorkspaceUrl } from '../constants/workspaceUrl';
+
+const NAV_VISIBILITY_STORAGE_KEY = 'cxr542-portal-nav-hidden-v1';
+
+function readHiddenNavIds() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NAV_VISIBILITY_STORAGE_KEY));
+    return Array.isArray(saved) ? NAV_IDS.filter((id) => id !== 'home' && saved.includes(id)) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function PortalSidebar({
   activeModule,
@@ -18,6 +31,9 @@ export default function PortalSidebar({
   onToggleFavorite,
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
+  const [hiddenNavIds, setHiddenNavIds] = useState(readHiddenNavIds);
+  const settingsButton = useRef(null);
 
   useEffect(() => {
     if (!settingsOpen) return undefined;
@@ -35,8 +51,16 @@ export default function PortalSidebar({
 
   const collapseLabel = collapsed ? '메뉴 펼치기' : '메뉴 접기';
   const workspaceUrl = getWorkspaceUrl();
-  const favoritesById = new Map(navItems.map((item) => [item.id, item]));
+  const projectNavItems = navItems.filter((item) => item.id !== 'home');
+  const visibleProjectItems = projectNavItems.filter((item) => !hiddenNavIds.includes(item.id));
+  const favoritesById = new Map(visibleProjectItems.map((item) => [item.id, item]));
   const favoriteItems = favoriteIds.map((id) => favoritesById.get(id)).filter(Boolean);
+
+  const saveHiddenNavIds = (ids) => {
+    localStorage.setItem(NAV_VISIBILITY_STORAGE_KEY, JSON.stringify(ids));
+    setHiddenNavIds(ids);
+  };
+
   const renderProjectMenuItem = (item) => {
     const label = labels[item.id] || item.defaultLabel;
     const isFavorite = favoriteIds.includes(item.id);
@@ -86,14 +110,14 @@ export default function PortalSidebar({
       </div>
 
       <nav className="sidebar__nav" aria-label="주 메뉴">
-        <section className="sidebar-favorites" aria-labelledby="sidebar-favorites-title">
+        {visibleProjectItems.length > 0 && <section className="sidebar-favorites" aria-labelledby="sidebar-favorites-title">
           <span id="sidebar-favorites-title" className="sidebar-favorites__title">자주 쓰는 도구</span>
           {favoriteItems.length > 0 ? (
             favoriteItems.map(renderProjectMenuItem)
           ) : (
             <p className="sidebar-favorites__empty">자주 쓰는 도구를 추가해보세요.</p>
           )}
-        </section>
+        </section>}
         <button
           type="button"
           className={`nav-btn${activeModule === 'home' ? ' active' : ''}`}
@@ -103,10 +127,10 @@ export default function PortalSidebar({
           <span className="nav-btn__icon" aria-hidden="true">🧭</span>
           <span className="nav-btn__label">{labels.home || '포털 홈'}</span>
         </button>
-        <section className="sidebar-all-tools" aria-labelledby="sidebar-all-tools-title">
+        {visibleProjectItems.length > 0 && <section className="sidebar-all-tools" aria-labelledby="sidebar-all-tools-title">
           <span id="sidebar-all-tools-title" className="sidebar-favorites__title">전체 도구</span>
-          {navItems.filter((item) => item.id !== 'home').map(renderProjectMenuItem)}
-        </section>
+          {visibleProjectItems.map(renderProjectMenuItem)}
+        </section>}
       </nav>
 
       <div className="sidebar__bottom">
@@ -165,6 +189,7 @@ export default function PortalSidebar({
         <div className="sidebar__settings-wrap">
           <button
             type="button"
+            ref={settingsButton}
             className={`nav-btn nav-btn--utility${settingsOpen ? ' is-open' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -174,7 +199,7 @@ export default function PortalSidebar({
               id: 'settings',
               icon: '⚙️',
               defaultLabel: '설정',
-              tooltip: '메뉴 이름·순서·글자 크기 설정',
+              tooltip: '메뉴 이름·순서·표시와 글자 크기 설정',
             })}
             aria-expanded={settingsOpen}
             aria-haspopup="menu"
@@ -218,6 +243,19 @@ export default function PortalSidebar({
                 <span aria-hidden="true">↕️</span>
                 <span>메뉴 순서 변경</span>
               </button>
+              <button
+                type="button"
+                className="sidebar__settings-item"
+                role="menuitem"
+                onClick={() => {
+                  settingsButton.current.focus();
+                  setSettingsOpen(false);
+                  setVisibilityOpen(true);
+                }}
+              >
+                <span aria-hidden="true">👁️</span>
+                <span>메뉴 표시 설정</span>
+              </button>
               <div className="sidebar__settings-field" role="group" aria-label="글자 크기">
                 <span className="sidebar__settings-field-label">글자 크기</span>
                 <div className="sidebar__font-options">
@@ -242,6 +280,15 @@ export default function PortalSidebar({
           )}
         </div>
       </div>
+      {visibilityOpen && (
+        <NavVisibilityModal
+          items={projectNavItems}
+          labels={labels}
+          hiddenIds={hiddenNavIds}
+          onSave={saveHiddenNavIds}
+          onClose={() => setVisibilityOpen(false)}
+        />
+      )}
     </aside>
   );
 }
