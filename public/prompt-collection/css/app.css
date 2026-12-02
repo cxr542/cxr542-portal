@@ -218,6 +218,21 @@ body.project-app.theme-prompt-collection {
   border-color: var(--accent);
 }
 
+.portal-integrated[data-portal-theme="dark"] .theme-prompt-collection .library-search {
+  background: var(--embed-surface);
+}
+
+.portal-integrated[data-portal-theme="dark"] .theme-prompt-collection :is(.library-tags button, .btn-copy-inline) {
+  --border: #737480;
+  background: var(--embed-subtle);
+}
+
+.portal-integrated[data-portal-theme="dark"] .theme-prompt-collection .library-tags button[aria-pressed="true"] {
+  color: var(--embed-accent);
+  background: var(--embed-wash);
+  border-color: var(--embed-accent);
+}
+
 .library-section { margin-block-start: 1.5rem; }
 
 .library-section__head {

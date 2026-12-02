@@ -1,4 +1,5 @@
 import { RELEASE_NOTES_MODULE_ID } from './releaseNotes';
+import { AI_SYNAPSE_WIKI_APP_URL } from '../utils/aiSynapseWikiDev';
 
 export const NAV_LABELS_STORAGE_KEY = 'cxr542-portal-nav-labels-v1';
 export const NAV_ORDER_STORAGE_KEY = 'cxr542-portal-nav-order-v1';
@@ -37,16 +38,15 @@ export const PORTAL_NAV_ITEMS = [
   {
     id: 'today-shoes',
     icon: '👟',
-    defaultLabel: 'today-shoes',
-    tooltip: '신발장 · 3각도 사진 · AI 분석 · JSON 백업',
-    homeCta: 'today-shoes 열기 →',
-    embedPath: '/today-shoes/index.html',
-    externalUrl: 'https://cxr542.github.io/today-shoes/',
-    externalLabel: 'Expo 앱 (GitHub Pages)',
+    defaultLabel: '러닝 관리 대장',
+    tooltip: '신발별 누적거리 · 착용 횟수 · 러닝 기록',
+    homeCta: '러닝 관리 대장 열기 →',
+    embedPath: '/?m=today-shoes',
+    externalUrl: null,
     boardSection: 'active',
     boardStatus: 'Active',
-    boardDescription: '오늘의 신발/스타일 기록 프로젝트입니다.',
-    boardNextAction: '최근 기록 화면과 링크 상태를 확인합니다.',
+    boardDescription: 'Google Sheets에서 관리하는 러닝화와 착용 기록을 조회합니다.',
+    boardNextAction: 'Google 계정으로 로그인해 누적거리와 러닝 기록을 확인합니다.',
   },
   {
     id: 'marathon',
@@ -107,7 +107,7 @@ export const PORTAL_NAV_ITEMS = [
     defaultLabel: 'AI-Synapse Wiki',
     tooltip: '한글 AI 지식 Wiki · 주제·허브·스토리 · 검색',
     homeCta: 'Wiki 열기 →',
-    embedPath: '/ai-synapse-wiki/index.html',
+    embedPath: AI_SYNAPSE_WIKI_APP_URL,
     externalUrl: null,
     externalLabel: null,
     boardSection: 'active',

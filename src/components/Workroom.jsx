@@ -78,6 +78,9 @@ export function Workroom({ navItems, labels, onOpenModule }) {
           onOpenModule={onOpenModule}
         />
       ))}
+      <a className="workroom-pin workroom-pin--ai-office" href="/?m=ai-office">
+        AI 사무실
+      </a>
     </section>
   );
 }

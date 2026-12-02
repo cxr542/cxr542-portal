@@ -3,6 +3,7 @@
     "deploymentEnabled": false
   },
   "rewrites": [
+    { "source": "/api/today-shoes", "destination": "/api/today-shoes" },
     {
       "source": "/.well-known/oauth-protected-resource/api/prompt-mcp",
       "destination": "/api/prompt-mcp?metadata=1"
@@ -64,7 +65,7 @@
       "destination": "/today-shoes/index.html"
     },
     {
-      "source": "/ai-synapse-wiki",
+      "source": "/ai-synapse-wiki/:path*",
       "destination": "/ai-synapse-wiki/index.html"
     },
     {
