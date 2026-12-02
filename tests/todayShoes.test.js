@@ -5,6 +5,7 @@ import { buildLedger, LedgerFormatError } from '../lib/todayShoesLedger.mjs';
 
 const shoeHeader = ['신발 ID', '이름', '관리 시작일', '점검 메모'];
 const runHeader = ['날짜', '신발 ID', '거리(km)', '운동 유형', '착화·컨디션 메모', '비고'];
+const photoRunHeader = [...runHeader, '그림일기 링크'];
 const ranges = (rows = []) => [
   { values: [shoeHeader, ['shoe-a', '러닝화 A', '2026-11-07'], ['shoe-b', '러닝화 B', '2026-11-07']] },
   { values: [runHeader, ...rows] },
@@ -22,6 +23,43 @@ describe('running ledger', () => {
 
   it('reports an empty run list when no runs have been recorded', () => {
     expect(buildLedger(ranges()).runs).toEqual([]);
+  });
+
+  it('keeps a valid diary link on its own run when another run shares the date', () => {
+    const fixture = ranges();
+    fixture[1].values = [
+      photoRunHeader,
+      [46357, 'shoe-a', 7.05, '', '', '', 'https://photos.google.com/u/0/photo/diary-123?pli=1#preview'],
+      [46357, 'shoe-a', 2.95],
+      ['', '', '', '', '', '', 'not a recorded run'],
+    ];
+    const ledger = buildLedger(fixture);
+
+    expect(ledger.runs.map(({ distanceKm, photoDiaryUrl }) => [distanceKm, photoDiaryUrl])).toEqual([
+      [7.05, 'https://photos.google.com/u/0/photo/diary-123'],
+      [2.95, undefined],
+    ]);
+    expect(ledger.shoes[0]).toMatchObject({ totalKm: 10, runCount: 2 });
+  });
+
+  it.each([
+    'not a URL',
+    'javascript:alert(1)',
+    'http://photos.google.com/photo/diary',
+    'https://photos.google.com.example/photo/diary',
+    'https://photos.google.com:444/photo/diary',
+    'https://user@photos.google.com/photo/diary',
+    'https://photos.app.goo.gl/diary',
+    'https://photos.google.com/share/diary',
+    'https://photos.google.com/photo/diary/extra',
+  ])('keeps the run without an unsafe or unsupported diary URL (%s)', (url) => {
+    const fixture = ranges();
+    fixture[1].values = [photoRunHeader, [46357, 'shoe-a', 7.05, '', '', '', url]];
+
+    const [run] = buildLedger(fixture).runs;
+
+    expect(run.distanceKm).toBe(7.05);
+    expect(run).not.toHaveProperty('photoDiaryUrl');
   });
 
   it.each([
@@ -96,14 +134,19 @@ describe('running ledger access', () => {
   it('reads fresh sheet rows with the signed session and rejects that session at expiry', async () => {
     vi.useFakeTimers({ now: new Date('2026-12-02T00:00:00Z') });
     vi.spyOn(OAuth2Client.prototype, 'verifyIdToken').mockResolvedValue({ getPayload: () => ({ sub: 'owner' }) });
+    const diaryUrl = 'https://photos.google.com/photo/synthetic-diary';
+    const updated = ranges();
+    updated[1].values = [photoRunHeader, [46357, 'shoe-a', 7.05], [46358, 'shoe-a', 2.95, '', '', '', diaryUrl]];
     const sheet = vi.spyOn(JWT.prototype, 'request')
       .mockResolvedValueOnce({ data: { valueRanges: ranges([[46357, 'shoe-a', 7.05]]) } })
-      .mockResolvedValueOnce({ data: { valueRanges: ranges([[46357, 'shoe-a', 7.05], [46358, 'shoe-a', 2.95]]) } });
+      .mockResolvedValueOnce({ data: { valueRanges: updated } });
     const login = await request('POST', { body: { credential: 'valid-owner-token' } });
     const cookie = login.headers['Set-Cookie'].split(';')[0];
 
     expect((await request('GET', { cookie })).body.shoes[0]).toMatchObject({ totalKm: 7.05, runCount: 1 });
-    expect((await request('GET', { cookie })).body.shoes[0]).toMatchObject({ totalKm: 10, runCount: 2, lastRunOn: '2026-12-02' });
+    const refreshed = await request('GET', { cookie });
+    expect(refreshed.body.shoes[0]).toMatchObject({ totalKm: 10, runCount: 2, lastRunOn: '2026-12-02' });
+    expect(refreshed.body.runs[0]).toMatchObject({ date: '2026-12-02', photoDiaryUrl: diaryUrl });
     sheet.mockRejectedValueOnce(Object.assign(new Error('private Google context'), { code: 'ETIMEDOUT' }));
     expect((await request('GET', { cookie })).body).toEqual({ error: 'sheet_unavailable' });
 
