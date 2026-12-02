@@ -184,6 +184,7 @@
       '<div class="rating-grid">' +
       list
         .map(function (item) {
+          var date = HowManyPointsDb.ratingDate(item);
           return (
             '<article class="rating-card">' +
             '<div class="rating-card__body">' +
@@ -191,7 +192,10 @@
             (item.year ? " · " + escapeHtml(String(item.year)) : "") + "</p>" +
             '<h3 class="rating-card__title"><button type="button" class="rating-card__open" data-id="' +
             escapeHtml(item.id) + '">' + escapeHtml(item.title) + "</button></h3>" +
+            '<div class="rating-card__details">' +
             starsHtml(item.rating, "stars--sm") +
+            (date ? '<span class="rating-card__date">평가일 <time datetime="' + date + '">' + date.replaceAll("-", ".") + "</time></span>" : "") +
+            "</div>" +
             (item.review
               ? '<p class="rating-card__review">' + escapeHtml(item.review.slice(0, 80)) + "</p>"
               : "") +
@@ -537,6 +541,9 @@
       '<div><label class="field-label" for="f-watched">본 날짜</label><input class="field-input" id="f-watched" type="date" value="' +
       (d.watchedAt ? String(d.watchedAt).slice(0, 10) : "") +
       '" /></div></div>' +
+      '<label class="field-label" for="f-rated">평가일 (선택)</label>' +
+      '<input class="field-input" id="f-rated" type="date" value="' +
+      (HowManyPointsDb.ratingDate(d) || "") + '" />' +
       '<label class="field-label" for="f-directors">감독·작가 (선택)</label>' +
       '<input class="field-input" id="f-directors" type="text" value="' +
       escapeHtml(d.directors || "") +
@@ -586,6 +593,7 @@
     var ty = $("f-type");
     var y = $("f-year");
     var w = $("f-watched");
+    var rated = $("f-rated");
     var dir = $("f-directors");
     var po = $("f-poster");
     var rev = $("f-review");
@@ -594,6 +602,7 @@
     if (ty) state.draft.contentType = ty.value;
     if (y) state.draft.year = y.value ? Number(y.value) : null;
     if (w) state.draft.watchedAt = w.value || null;
+    if (rated) state.draft.ratedOn = rated.value || null;
     if (dir) state.draft.directors = dir.value;
     if (po) state.draft.posterUrl = po.value.trim();
     if (rev) state.draft.review = rev.value;
@@ -659,6 +668,7 @@
       directors: "",
       posterUrl: "",
       rating: null,
+      ratedOn: HowManyPointsDb.today(),
       review: "",
       watchedAt: null,
       source: "manual",

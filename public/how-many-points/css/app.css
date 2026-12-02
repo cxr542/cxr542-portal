@@ -245,6 +245,20 @@ body.project-app.theme-how-many-points {
   overflow: hidden;
 }
 
+.rating-card__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.55rem;
+}
+
+.rating-card__date {
+  color: var(--hmp-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .rating-card__review {
   margin: 0.35rem 0 0;
   font-size: 0.75rem;
