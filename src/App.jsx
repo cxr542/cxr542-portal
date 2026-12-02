@@ -16,7 +16,7 @@ import {
   wikiStaticFrameUrl,
   WIKI_DEV_API_DEFAULT_URL,
 } from './utils/aiSynapseWikiDev';
-import { TODAY_SHOES_APP_URL } from './utils/todayShoesDev';
+import TodayShoesLedger from './components/TodayShoesLedger';
 import {
   GEMINI_TUNER_APP_URL,
   GEMINI_TUNER_GITHUB_PAGES_URL,
@@ -61,38 +61,6 @@ function VisionFontModule({ onGoHome }) {
         className="module-embed__frame"
         src={VISION_FONT_APP_URL}
         title="vision-font"
-        loading="lazy"
-      />
-    </section>
-  );
-}
-
-function TodayShoesModule({ onGoHome }) {
-  return (
-    <section className="module-embed">
-      <div className="module-embed__bar module-link-bar">
-        <p className="hint module-link-bar__hint" style={{ margin: 0 }}>
-          <strong>신발장</strong>에 3각도 사진을 등록하고 Gemini·기본 분석으로 특성을 정리합니다. 데이터는{' '}
-          <strong>이 포털 도메인</strong>에 저장되며, 예전 포털 MVP 메모는 앱 안에서 가져올 수 있습니다.
-        </p>
-        <div className="module-link-bar__actions">
-          <button type="button" className="btn-ghost" onClick={onGoHome}>
-            ← 포털 홈
-          </button>
-          <a
-            className="btn-primary"
-            href={TODAY_SHOES_APP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            전체 화면으로 열기
-          </a>
-        </div>
-      </div>
-      <ToolFrame
-        className="module-embed__frame"
-        src={TODAY_SHOES_APP_URL}
-        title="today-shoes"
         loading="lazy"
       />
     </section>
@@ -528,7 +496,7 @@ function WhoAreYouModule({ onGoHome }) {
 function App() {
   const renderModule = (active, onGoHome) => {
     if (active === RELEASE_NOTES_MODULE_ID) return <ReleaseNotesPanel onGoHome={onGoHome} />;
-    const components = {'github-repos':GithubReposPage,'vision-font':VisionFontModule,'today-shoes':TodayShoesModule,marathon:MarathonLogModule,'idea-bank':IdeaBankModule,'prompt-collection':PromptCollectionModule,'how-many-points':HowManyPointsModule,'who-are-you':WhoAreYouModule,'ai-synapse-wiki':AiSynapseWikiModule,'gemini-tuner':GeminiTunerModule};
+    const components = {'github-repos':GithubReposPage,'vision-font':VisionFontModule,'today-shoes':TodayShoesLedger,marathon:MarathonLogModule,'idea-bank':IdeaBankModule,'prompt-collection':PromptCollectionModule,'how-many-points':HowManyPointsModule,'who-are-you':WhoAreYouModule,'ai-synapse-wiki':AiSynapseWikiModule,'gemini-tuner':GeminiTunerModule};
     const Module = components[active];
     return Module ? <Module onGoHome={onGoHome}/> : null;
   };
