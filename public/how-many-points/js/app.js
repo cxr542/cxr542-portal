@@ -194,7 +194,9 @@
             escapeHtml(item.id) + '">' + escapeHtml(item.title) + "</button></h3>" +
             '<div class="rating-card__details">' +
             starsHtml(item.rating, "stars--sm") +
-            (date ? '<span class="rating-card__date">평가일 <time datetime="' + date + '">' + date.replaceAll("-", ".") + "</time></span>" : "") +
+            '<span class="rating-card__date">평가일 ' +
+            (date ? '<time datetime="' + date + '">' + date.replaceAll("-", ".") + "</time>" : "미기록") +
+            "</span>" +
             "</div>" +
             (item.review
               ? '<p class="rating-card__review">' + escapeHtml(item.review.slice(0, 80)) + "</p>"
