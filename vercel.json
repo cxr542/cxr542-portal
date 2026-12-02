@@ -65,7 +65,7 @@
       "destination": "/today-shoes/index.html"
     },
     {
-      "source": "/ai-synapse-wiki",
+      "source": "/ai-synapse-wiki/:path*",
       "destination": "/ai-synapse-wiki/index.html"
     },
     {
