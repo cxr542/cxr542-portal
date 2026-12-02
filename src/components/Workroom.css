@@ -159,6 +159,14 @@
   --detail-position: 98% 66%;
 }
 
+.workroom-pin--ai-office {
+  --pin-x: 47.5%;
+  --pin-y: 72%;
+  --area-accent: #24656a;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 .workroom-pin {
   position: absolute;
   inset: var(--pin-y) auto auto var(--pin-x);
@@ -348,6 +356,12 @@
 
 .workroom-projects[open] > summary::after {
   rotate: 225deg;
+}
+
+@media (max-width: 760px) {
+  .workroom-pin--ai-office {
+    --pin-y: 84%;
+  }
 }
 
 @media (max-width: 640px) {
