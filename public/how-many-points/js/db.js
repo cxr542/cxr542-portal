@@ -34,6 +34,34 @@
     return Math.max(0.5, Math.min(5, n));
   }
 
+  var seoulDateFormatter = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    calendar: "iso8601",
+    numberingSystem: "latn",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  function seoulDate(instant) {
+    var parts = Object.fromEntries(seoulDateFormatter.formatToParts(instant).map(function (part) {
+      return [part.type, part.value];
+    }));
+    return parts.year.padStart(4, "0") + "-" + parts.month + "-" + parts.day;
+  }
+
+  function ratingDate(item) {
+    if (Object.hasOwn(item, "ratedOn")) {
+      var date = item.ratedOn;
+      if (typeof date !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date) || date.startsWith("0000")) return null;
+      var parsed = new Date(date);
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : null;
+    }
+    if (!item.rating || item.source === "watcha" || item.externalId || item.watchaId) return null;
+    var created = Date.parse(item.createdAt);
+    return Number.isFinite(created) ? seoulDate(created) : null;
+  }
+
   function normalizeItem(raw, existingIds) {
     var now = new Date().toISOString();
     var type = String(raw.contentType || raw.type || "other").toLowerCase();
@@ -59,6 +87,7 @@
       directors: raw.directors ? String(raw.directors).trim() : "",
       posterUrl: raw.posterUrl ? String(raw.posterUrl).trim() : "",
       rating: normalizeRating(raw.rating),
+      ratedOn: ratingDate(raw),
       review: raw.review ? String(raw.review) : "",
       watchedAt: raw.watchedAt || raw.watched_at || null,
       sourceUrl: raw.sourceUrl || raw.url || "",
@@ -102,6 +131,9 @@
         throw new TypeError("Invalid rating ID");
       }
       var previous = ratings.get(item.id);
+      if (previous && !Object.hasOwn(raw, "ratedOn") && !item.ratedOn) {
+        item.ratedOn = ratingDate(previous);
+      }
       if (previous && externalId) {
         item.createdAt = previous.createdAt;
         item.posterUrl = item.posterUrl || previous.posterUrl;
@@ -163,6 +195,8 @@
     slugFromTitle: slugFromTitle,
     normalizeRating: normalizeRating,
     normalizeItem: normalizeItem,
+    ratingDate: ratingDate,
+    today: function () { return seoulDate(Date.now()); },
     getStorageMode: getStorageMode,
   };
 })(window);
