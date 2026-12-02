@@ -91,7 +91,14 @@ function RunTable({ runs, shoeNames }) {
           {runs.map((run, index) => (
             <tr key={`${run.date}-${run.shoeId}-${index}`}>
               <th scope="row"><time dateTime={run.date}>{run.date}</time></th>
-              <td>{shoeNames.get(run.shoeId)}</td>
+              <td>
+                {shoeNames.get(run.shoeId)}
+                {run.photoDiaryUrl && (
+                  <a className="running-ledger__photo-link" href={run.photoDiaryUrl} target="_blank" rel="noopener noreferrer">
+                    그림일기 열기
+                  </a>
+                )}
+              </td>
               <td className="running-ledger__number">{km.format(run.distanceKm)} km</td>
               <td>{run.type || '—'}</td>
               <td>{run.condition || '—'}</td>

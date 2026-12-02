@@ -99,6 +99,16 @@
 .running-ledger__number { white-space: nowrap; }
 .running-ledger tbody th { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--ledger-surface); }
 .running-ledger td:nth-child(2) { min-inline-size: 9rem; overflow-wrap: anywhere; }
+.running-ledger__photo-link {
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  color: var(--ledger-accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
 .running-ledger td:nth-child(4) { min-inline-size: 7rem; overflow-wrap: anywhere; }
 .running-ledger td:nth-child(n + 5) { min-inline-size: 12rem; overflow-wrap: anywhere; }
 .running-ledger tbody tr:last-child > * { border-block-end: none; }

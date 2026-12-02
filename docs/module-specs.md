@@ -10,6 +10,7 @@
 - **경로** `/?m=today-shoes` · 기존 브라우저 신발장과 JSON 백업은 `/today-shoes/index.html`
 - **기록 관리** Google Sheets의 `러닝화`와 `러닝 기록` 탭에서 수정한다. 신발 ID는 한 번 정하면 유지하고 새 기록의 `신발 ID`에 그대로 사용한다. 날짜는 시트 날짜 또는 `YYYY-MM-DD`, 거리는 km 단위 숫자로 입력한다.
 - **조회** 포털에서 Google 계정 로그인 후 누적거리·착용 횟수·최근 착용일·러닝 기록을 확인한다. 포털의 **새로고침**으로 시트의 최신 값을 가져온다.
+- **그림일기** Google Photos 웹의 사진 목록에서 개별 사진을 열고 `https://photos.google.com/photo/…` 주소를 `러닝 기록` 탭의 해당 행 `그림일기 링크`에 붙여넣는다. 포털에서 **그림일기 열기**를 누르고, 사진을 백업한 Google 계정으로 본다.
 - **Google Cloud** Sheets API를 사용 설정한다. 이 대장에만 전용 서비스 계정을 뷰어로 공유하고, Google OAuth 웹 클라이언트에 운영 포털의 웹 원본을 등록한다.
 - **Vercel 환경변수** `TODAY_SHOES_GOOGLE_CLIENT_ID`, `TODAY_SHOES_OWNER_SUB` 또는 `TODAY_SHOES_OWNER_EMAIL`, `TODAY_SHOES_SESSION_SECRET`(최소 32자 랜덤 값), `TODAY_SHOES_SPREADSHEET_ID`, `TODAY_SHOES_SERVICE_EMAIL`, `TODAY_SHOES_SERVICE_KEY`. 이메일 방식은 Google이 소유를 검증하는 Gmail 또는 Workspace 계정만 허용한다.
 - **실행** Vercel Function을 포함한 로컬 확인에는 `PORTAL_DATA_MODE=supabase vercel dev`와 테스트 시트의 연동 설정을 사용한다. Mock Preview에서는 실데이터 API가 차단된다. 배포 후 로그아웃 상태에서 `/api/today-shoes`가 401을 반환하고, 지정 Google 계정으로 로그인한 뒤 실제 대장이 보이는지 확인한다.
