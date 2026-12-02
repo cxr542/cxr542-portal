@@ -496,10 +496,13 @@
   max-width: 26rem;
 }
 
-.nav-visibility-modal {
+.workspace-shell .nav-visibility-modal {
   box-sizing: border-box;
   width: min(28rem, calc(100% - 2rem));
-  color: #0f172a;
+  padding: 1rem 1.1rem 1.1rem;
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--line);
 }
 
 .nav-visibility-modal:modal {
@@ -510,6 +513,10 @@
   background: rgba(15, 23, 42, 0.45);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+.nav-visibility-modal .portal-modal__hint {
+  color: var(--muted);
 }
 
 .nav-visibility-modal .portal-modal__body {
@@ -523,9 +530,9 @@
   gap: 0.55rem;
   min-height: 44px;
   padding: 0.25rem 0.6rem;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f8fafc;
+  background: var(--canvas);
   font-size: 0.9rem;
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -536,7 +543,7 @@
   width: 1.15em;
   height: 1.15em;
   margin: 0;
-  accent-color: #2563eb;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
