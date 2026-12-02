@@ -186,30 +186,32 @@
         .map(function (item) {
           return (
             '<article class="rating-card">' +
-            '<div class="rating-card__poster" data-type="' + escapeHtml(item.contentType) + '" aria-hidden="true">' +
-            (item.posterUrl
-              ? '<img src="' + escapeHtml(item.posterUrl) + '" alt="" loading="lazy" decoding="async" />'
-              : "") +
-            '<span class="rating-card__icon">' + escapeHtml(TYPE_ICON[item.contentType] || "📦") + "</span></div>" +
             '<div class="rating-card__body">' +
-            '<p class="rating-card__category">' + escapeHtml(TYPE_LABEL[item.contentType] || TYPE_LABEL.other) + "</p>" +
+            '<p class="rating-card__category">' + escapeHtml(TYPE_LABEL[item.contentType] || TYPE_LABEL.other) +
+            (item.year ? " · " + escapeHtml(String(item.year)) : "") + "</p>" +
             '<h3 class="rating-card__title"><button type="button" class="rating-card__open" data-id="' +
             escapeHtml(item.id) + '">' + escapeHtml(item.title) + "</button></h3>" +
-            (item.year
-              ? '<p class="rating-card__year">' + escapeHtml(String(item.year)) + "</p>"
-              : "") +
             starsHtml(item.rating, "stars--sm") +
             (item.review
               ? '<p class="rating-card__review">' + escapeHtml(item.review.slice(0, 80)) + "</p>"
               : "") +
-            "</div></article>"
+            "</div>" +
+            (item.posterUrl
+              ? '<img class="rating-card__poster" src="' + escapeHtml(item.posterUrl) +
+                '" alt="" width="44" height="60" loading="lazy" decoding="async" />'
+              : "") +
+            "</article>"
           );
         })
         .join("") +
       "</div>";
 
-    $("content").querySelectorAll(".rating-card__poster img").forEach(function (image) {
-      image.addEventListener("error", function () { image.hidden = true; });
+    $("content").querySelectorAll(".rating-card__poster").forEach(function (image) {
+      if (image.complete && !image.naturalWidth) {
+        image.remove();
+        return;
+      }
+      image.addEventListener("error", function () { image.remove(); }, { once: true });
     });
     $("content").querySelectorAll(".rating-card__open").forEach(function (button) {
       button.onclick = function () {
