@@ -9,14 +9,14 @@ export function WorkroomHome({ tools, labels, favorites, onOpenModule, onToggleF
 
   return (
     <div className="workroom-home">
-      <section className="favorite-tools" aria-labelledby="favorite-tools-title">
-        <div className="favorite-tools__head">
-          <h3 ref={favoritesHeading} id="favorite-tools-title" tabIndex={-1}>자주 쓰는 도구</h3>
+      <section className="workroom-favorites" aria-labelledby="workroom-favorites-title">
+        <div className="workroom-favorites__head">
+          <h3 ref={favoritesHeading} id="workroom-favorites-title" tabIndex={-1}>자주 쓰는 도구</h3>
           {(favoriteItems.length > 0 || editingFavorites) && (
             <button
               type="button"
               ref={editFavoritesButton}
-              className="favorite-tools__edit"
+              className="workroom-favorites__edit"
               onClick={() => {
                 if (!favoriteItems.length) favoritesHeading.current.focus();
                 setEditingFavorites((editing) => !editing);
@@ -27,24 +27,24 @@ export function WorkroomHome({ tools, labels, favorites, onOpenModule, onToggleF
           )}
         </div>
         {favoriteItems.length > 0 ? (
-          <div className="favorite-tools__list">
+          <div className="workroom-favorites__list">
             {favoriteItems.map((item) => {
               const label = labels[item.id] || item.defaultLabel;
               return (
-                <article key={item.id} className="favorite-tool">
+                <article key={item.id} className="workroom-favorite">
                   <button
                     type="button"
-                    className="favorite-tool__open"
+                    className="workroom-favorite__open"
                     onClick={() => onOpenModule(item.id)}
                   >
-                    <span className="favorite-tool__icon" aria-hidden="true">{item.icon}</span>
-                    <span className="favorite-tool__label">{label}</span>
-                    {!editingFavorites && <span className="favorite-tool__arrow" aria-hidden="true">›</span>}
+                    <span className="workroom-favorite__icon" aria-hidden="true">{item.icon}</span>
+                    <span className="workroom-favorite__label">{label}</span>
+                    {!editingFavorites && <span className="workroom-favorite__arrow" aria-hidden="true">›</span>}
                   </button>
                   {editingFavorites && (
                     <button
                       type="button"
-                      className="favorite-tool__remove"
+                      className="workroom-favorite__remove"
                       onClick={() => {
                         editFavoritesButton.current.focus();
                         onToggleFavorite(item.id);
@@ -60,7 +60,7 @@ export function WorkroomHome({ tools, labels, favorites, onOpenModule, onToggleF
             })}
           </div>
         ) : (
-          <p className="favorite-tools__empty">자주 쓰는 도구를 추가해보세요.</p>
+          <p className="workroom-favorites__empty">자주 쓰는 도구를 추가해보세요.</p>
         )}
       </section>
 
