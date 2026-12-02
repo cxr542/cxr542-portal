@@ -1,4 +1,5 @@
 import { RELEASE_NOTES_MODULE_ID } from './releaseNotes';
+import { AI_SYNAPSE_WIKI_APP_URL } from '../utils/aiSynapseWikiDev';
 
 export const NAV_LABELS_STORAGE_KEY = 'cxr542-portal-nav-labels-v1';
 export const NAV_ORDER_STORAGE_KEY = 'cxr542-portal-nav-order-v1';
@@ -106,7 +107,7 @@ export const PORTAL_NAV_ITEMS = [
     defaultLabel: 'AI-Synapse Wiki',
     tooltip: '한글 AI 지식 Wiki · 주제·허브·스토리 · 검색',
     homeCta: 'Wiki 열기 →',
-    embedPath: '/ai-synapse-wiki/index.html',
+    embedPath: AI_SYNAPSE_WIKI_APP_URL,
     externalUrl: null,
     externalLabel: null,
     boardSection: 'active',
