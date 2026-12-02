@@ -440,7 +440,7 @@
   margin-bottom: 0.5rem;
 }
 
-.portal-modal__header h3 {
+.portal-modal__header :is(h1, h3) {
   margin: 0;
   font-size: 1.05rem;
 }
@@ -494,6 +494,50 @@
 
 .portal-modal--wide {
   max-width: 26rem;
+}
+
+.nav-visibility-modal {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 2rem));
+  color: #0f172a;
+}
+
+.nav-visibility-modal:modal {
+  overscroll-behavior: contain;
+}
+
+.nav-visibility-modal::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.nav-visibility-modal .portal-modal__body {
+  gap: 0.35rem;
+  overscroll-behavior: contain;
+}
+
+.nav-visibility-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.nav-visibility-row input {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
 }
 
 .nav-order-list {
