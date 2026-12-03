@@ -481,7 +481,7 @@
 
 .portal-modal__field em {
   font-style: normal;
-  color: #94a3b8;
+  color: #64748b;
   font-weight: 400;
 }
 
@@ -496,7 +496,7 @@
   max-width: 26rem;
 }
 
-.workspace-shell .nav-visibility-modal {
+.workspace-shell :is(.nav-visibility-modal, .portal-dialog) {
   box-sizing: border-box;
   width: min(28rem, calc(100% - 2rem));
   padding: 1rem 1.1rem 1.1rem;
@@ -505,17 +505,17 @@
   border-color: var(--line);
 }
 
-.nav-visibility-modal:modal {
+:is(.nav-visibility-modal, .portal-dialog):modal {
   overscroll-behavior: contain;
 }
 
-.nav-visibility-modal::backdrop {
+:is(.nav-visibility-modal, .portal-dialog)::backdrop {
   background: rgba(15, 23, 42, 0.45);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
-.nav-visibility-modal .portal-modal__hint {
+:is(.nav-visibility-modal, .portal-dialog) .portal-modal__hint {
   color: var(--muted);
 }
 
