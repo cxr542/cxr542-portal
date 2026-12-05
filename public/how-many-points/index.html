@@ -15,7 +15,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/shared/css/project-shell.css?v=portal2" />
-    <link rel="stylesheet" href="/how-many-points/css/app.css?v=ratings5" />
+    <link rel="stylesheet" href="/how-many-points/css/app.css?v=safeimport2" />
   <link rel="stylesheet" href="/shared/cloud.css" />
   <link rel="stylesheet" href="/shared/css/workspace-embed.css"><script src="/shared/js/workspace-embed.js" defer></script>
 </head>
@@ -93,22 +93,12 @@
         </div>
       </main>
     </div>
-    <dialog class="import-dialog" id="import-dialog" aria-labelledby="import-dialog-title" aria-describedby="import-dialog-name import-dialog-note">
-      <form method="dialog">
-        <h2 id="import-dialog-title">평가 가져오기</h2>
-        <p id="import-dialog-name"></p>
-        <p id="import-dialog-note">병합하면 같은 ID의 평가가 갱신됩니다. 전체 교체는 기존 평가를 모두 지우고 파일의 평가만 남깁니다.</p>
-        <div class="import-actions">
-          <button class="btn" value="cancel" autofocus>취소</button>
-          <button class="btn btn--danger" value="replace">전체 교체</button>
-          <button class="btn btn--primary" value="merge">병합</button>
-        </div>
-      </form>
-    </dialog>
     <script type="application/portal-script" data-cloud-src="/shared/js/project-shell.js?v=portal2"></script>
-    <script type="application/portal-script" data-cloud-src="/how-many-points/js/db.js?v=ratings5"></script>
-    <script type="application/portal-script" data-cloud-src="/how-many-points/js/import-watcha.js?v=portal2"></script>
-    <script type="application/portal-script" data-cloud-src="/how-many-points/js/app.js?v=ratings6"></script>
+    <script type="application/portal-script" data-cloud-src="/how-many-points/js/import-plan.js?v=safeimport2"></script>
+    <script type="application/portal-script" data-cloud-src="/how-many-points/js/db.js?v=safeimport2"></script>
+    <script type="application/portal-script" data-cloud-src="/how-many-points/js/import-watcha.js?v=safeimport2"></script>
+    <script type="application/portal-script" data-cloud-src="/how-many-points/js/import-flow.js?v=safeimport2"></script>
+    <script type="application/portal-script" data-cloud-src="/how-many-points/js/app.js?v=safeimport2"></script>
   <script type="module" src="/shared/cloud.js"></script>
   </body>
 </html>
