@@ -6,9 +6,9 @@
 |------|-----------|------|
 | 왓챠피디아 **공식 Export API** | ❌ 없음 | 개발자용 데이터보내기 미제공 |
 | **브라우저 스크립트 → CSV** | ✅ (비공식) | 로그인·전체공개 프로필 필요, API 변경 시 스크립트 수정 필요 |
-| 포털 **너는몇점?** CSV 가져오기 | ✅ | `watchapedia-export` 형식 (영화·TV) 지원 |
+| 포털 **너는몇점?** CSV 가져오기 | ✅ | `watchapedia-export` 형식 (영화·시리즈·책·웹툰) 지원 |
 
-책·웹툰 평점은 왓챠 export 스크립트 대부분이 **영화·TV만** 수집합니다. 해당 항목은 앱에서 수동 입력하거나, 추후 JSON으로 병합하세요.
+포털의 v2 스크립트(`watchapedia_export_v2.js`)는 영화·시리즈에 더해 **책·웹툰 평점과 리뷰까지** 수집합니다.
 
 ## 권장 절차 (watchapedia-export)
 
@@ -55,7 +55,7 @@ Chrome·Edge가 **콘솔 붙여넣기를 막을 때** 나오는 정상 안내입
 
 `ID, URL, Title, Type, Year, Directors, WatchedAt, Rating, Review, Spoiler`
 
-- **Type:** `MOVIE` → 영화, `TV` → 시리즈
+- **Type:** `MOVIE` → 영화, `TV` → 시리즈, `BOOK` → 책, `WEBTOON` → 웹툰
 - **Rating:** 스크립트에서 왓챠 10점 척도를 5점 만점으로 변환한 값
 
 ## 포털 앱 동작
@@ -73,15 +73,26 @@ Chrome·Edge가 **콘솔 붙여넣기를 막을 때** 나오는 정상 안내입
 
 ## `403 Forbidden` — 전체 공개·내 평가 페이지인데도
 
-설정이 맞아도 **왓챠가 비공식 API(`api-pedia.watcha.com`)를 차단**하는 경우가 있습니다. 포털/스크립트 버그가 아닙니다.
+2026-12 이전 스크립트는 왓챠가 더 이상 받지 않는 **구 헤더**(`x-watcha-client: watcha-WebApp`)를 써서 `403 Forbidden`(`not_allowed_client`)이 났습니다. 포털/스크립트 버그가 아니라 왓챠 쪽 클라이언트 검사였습니다.
 
-**대응:** 포털 **가져오기 → 「① v2 스크립트 복사」** (`watchapedia_export_v2.js`)
+**현재 배포본**(`watchapedia_export_v2.js`)은 왓챠피디아 웹앱이 실제로 쓰는 헤더를 씁니다.
 
-- API가 되면: 예전처럼 전체 CSV
-- API가 403이면: **화면에 로드된 평가 카드만** 수집 (평가 목록 **끝까지 스크롤** 후 실행·대기)
-- 그래도 비어 있으면: **너는몇점?** 에 수동 입력
+```
+accept: application/vnd.frograms+json;version=2.1.0
+x-frograms-app-code: Galaxy
+x-frograms-client: Galaxy-Web-App
+x-frograms-client-version: 2.1.0
+x-frograms-version: 2.1.0
+x-frograms-galaxy-language: ko
+x-frograms-galaxy-region: KR
+```
 
-v1 (구 스크립트): `/how-many-points/assets/watchapedia_export.js`
+- 요청은 `https://api-pedia.watcha.com/api/users/{아이디}/contents/{movies|tv_seasons|books|webtoons}/{ratings|comments}` 에 30건씩 페이지를 넘기며 보냅니다. 프로필이 전체 공개면 **로그인 토큰 없이** 읽힙니다.
+- 연속 호출 시 `429 too_many_requests`가 오므로 **요청 사이 1.2초 간격**을 두고, 429·5xx면 5초→15초→45초→135초 쉬었다 다시 시도합니다 (간격은 최대 4초까지 자동으로 늘어납니다).
+- 전체 2,000건 남짓이면 **2~3분** 걸립니다.
+- 그래도 API가 403이면: **화면에 로드된 평가 카드만** 수집합니다 (평가 목록 **끝까지 스크롤** 후 실행·대기). 그마저 비면 **너는몇점?** 에 수동 입력입니다.
+
+v1 (구 스크립트, `/how-many-points/assets/watchapedia_export.js`)은 구 헤더 그대로라 지금은 403이 납니다. v2를 쓰세요.
 
 ## 한계·주의
 
