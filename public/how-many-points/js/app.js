@@ -323,8 +323,8 @@
       '<details class="import-details"><summary>왓챠피디아에서 CSV 만드는 방법</summary>' +
       '<div class="import-faq import-faq--err">' +
       "<h3>🚫 <code>403 Forbidden</code> — 전체 공개·내 평가 페이지인데도?</h3>" +
-      "<p>설정은 맞습니다. <strong>왓챠가 비공식 API를 막은 경우</strong>가 많습니다 (2025~). 사용자 잘못이 아닙니다.</p>" +
-      '<p class="import-faq__action"><strong>→ 아래 「① v2 스크립트 복사」</strong>를 쓰세요. API가 403이면 <strong>화면에 보이는 평가만</strong> 자동 수집합니다. 목록 <strong>끝까지 스크롤</strong> 후 기다리세요.</p>' +
+      "<p>설정은 맞습니다. 예전 스크립트의 <strong>구 헤더(x-watcha-client)를 왓챠가 거부</strong>해 생기던 오류입니다. 아래 v2 스크립트는 왓챠피디아 웹앱과 같은 헤더(x-frograms)를 씁니다.</p>" +
+      '<p class="import-faq__action"><strong>→ 아래 「① v2 스크립트 복사」</strong>를 쓰세요. 그래도 API가 403이면 <strong>화면에 보이는 평가만</strong> 자동 수집합니다. 목록 <strong>끝까지 스크롤</strong> 후 기다리세요.</p>' +
       '<ol class="import-faq__ol">' +
       "<li>평가 탭에서 Snippet Run</li>" +
       "<li>알림 후 스크롤이 끝날 때까지 대기 → CSV 저장</li>" +
@@ -346,7 +346,7 @@
       '<button type="button" class="btn btn--primary btn--copy-script" id="btn-copy-watcha-script">📋 ① v2 스크립트 복사 (403 대응)</button>' +
       '<p class="import-panel__note">예전 API 전용 스크립트: <a href="' +
       WATCHA_SCRIPT_V1 +
-      '" target="_blank" rel="noopener">watchapedia_export.js (v1)</a></p>' +
+      '" target="_blank" rel="noopener">watchapedia_export.js (v1, 구 헤더 — 지금은 403)</a></p>' +
       '<details class="import-details import-details--open" open>' +
       "<summary><strong>✅ 방법 A — Snippets</strong> (Console 말고 여기, 추천)</summary>" +
       '<ol class="import-steps">' +
@@ -375,7 +375,7 @@
       '<button type="button" class="btn" id="btn-load-watcha-script">스크립트 칸에 불러오기</button></details>' +
       '<p class="import-panel__note import-panel__note--muted">ℹ️ <code>Images loaded lazily…</code> 메시지는 왓챠 페이지 일반 알림이라 무시해도 됩니다.</p>' +
       '<p class="import-panel__warn">⚠️ 왓챠 사이트가 바뀌면 스크립트가 멈출 수 있습니다. <a href="https://github.com/erinyskim/watchapedia-export" target="_blank" rel="noopener">원본 저장소</a></p>' +
-      '<p class="import-panel__note">영화·TV(시리즈)만 CSV에 들어갑니다. 책·웹툰은 앱에서 직접 입력하세요.</p>' +
+      '<p class="import-panel__note">영화·시리즈·책·웹툰 평점이 리뷰와 함께 CSV에 들어갑니다. 전체 2,000건 기준 2~3분 걸립니다.</p>' +
       "</details></div>";
 
     $("btn-export").onclick = exportJson;
