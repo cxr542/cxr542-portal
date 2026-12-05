@@ -1,8 +1,4 @@
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import { createPortalStorage } from '../../src/cloud/storage.js';
-
-const root = new URL('../../', import.meta.url);
 
 class MemoryElement {
   constructor(document, attributes) {
@@ -108,73 +104,3 @@ export async function createSyntheticCloud(existing = []) {
   await cloud.load();
   return { cloud, controls, calls, serverRecords: () => structuredClone([...rows.values()]) };
 }
-
-export async function loadRatings({ existing = [], confirm = true, shell } = {}) {
-  const synthetic = await createSyntheticCloud(existing);
-  const alerts = [];
-  const imports = [];
-  const diagnostics = [];
-  const document = new MemoryDocument(readFileSync(new URL('public/how-many-points/index.html', root), 'utf8'));
-  const storage = synthetic.controls;
-  const context = {
-    document, Date, Math, Promise,
-    console: { error: (...args) => diagnostics.push(args), warn: (...args) => diagnostics.push(args) },
-    PortalCloud: synthetic.cloud, PortalStorage: synthetic.cloud.settings,
-    fetch() { throw new TypeError('Network forbidden in synthetic tests'); },
-    FileReader: class {
-      readAsText(file) {
-        this.result = file.contents;
-        this.onload();
-      }
-    },
-    confirm: () => confirm,
-    alert: message => alerts.push(message),
-  };
-  context.window = context;
-  if (shell) context.ProjectShell = {
-    init() {}, initBranding() {}, setActiveView() {}, ...shell,
-  };
-  for (const name of ['db', 'import-watcha', 'app']) {
-    vm.runInNewContext(readFileSync(new URL(`public/how-many-points/js/${name}.js`, root), 'utf8'), context);
-  }
-  await settle();
-  const db = context.HowManyPointsDb;
-  const importItems = db.importItems;
-  db.importItems = (items, replace) => {
-    imports.push({ replace });
-    return importItems(items, replace);
-  };
-  const nav = view => document.initial.find(element => element.attributes['data-view'] === view);
-  return {
-    alerts, imports, document, storage, db, diagnostics, ...synthetic,
-    failRender() {
-      Object.defineProperty(document.getElementById('content'), 'innerHTML', {
-        set() { throw new TypeError('Synthetic render failure'); },
-      });
-    },
-    failParsing() {
-      context.HowManyPointsWatchaImport.parseWatchaCsv = () => { throw new SyntaxError('Synthetic invalid CSV'); };
-    },
-    async open(view) {
-      nav(view).onclick();
-      await settle();
-    },
-    async importCsv(contents) {
-      nav('import').onclick();
-      await settle();
-      document.getElementById('import-csv').onchange({ target: { files: [{ contents }], value: 'synthetic.csv' } });
-      await settle();
-    },
-    async records() { return JSON.parse(JSON.stringify(await db.listRatings())); },
-  };
-}
-
-export function csvRow({ id = 'new', title = 'Synthetic film', rating = 4, review = 'Synthetic review' } = {}) {
-  return `ID,URL,Title,Type,Year,Directors,WatchedAt,Rating,Review,Spoiler\n${id},,${title},MOVIE,2020,,,${rating},${review},`;
-}
-
-export const existingRating = {
-  id: 'watcha-kept', externalId: 'kept', title: 'Preserved synthetic film',
-  source: 'watcha', contentType: 'movie', rating: 4.5, review: 'Preserved review',
-  createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z',
-};

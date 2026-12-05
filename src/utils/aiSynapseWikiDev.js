@@ -1,5 +1,5 @@
 /** AI-Synapse Wiki (/ai-synapse-wiki/) — 포털과 동일 origin 정적 빌드 */
-export const AI_SYNAPSE_WIKI_APP_URL = '/ai-synapse-wiki/index.html';
+export const AI_SYNAPSE_WIKI_APP_URL = '/ai-synapse-wiki';
 
 export const AI_SYNAPSE_WIKI_GITHUB_PAGES_URL =
   'https://cxr542.github.io/cxr542-ai/projects/ai-synapse-wiki/';
@@ -39,7 +39,7 @@ export function getWikiDevOrigin() {
 export function wikiStaticFrameUrl(path = '/') {
   if (!path || path === '/') return AI_SYNAPSE_WIKI_APP_URL;
   const p = path.startsWith('/') ? path : `/${path}`;
-  return `/ai-synapse-wiki${p}`;
+  return `${AI_SYNAPSE_WIKI_APP_URL}${p}`;
 }
 
 /** @param {string} [path] Wiki dev pathname (예: `/admin/topics`) */

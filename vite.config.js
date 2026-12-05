@@ -1,15 +1,16 @@
-import { defineConfig } from 'vite'
-import { deploymentEnvironment, allowsExternalConnections, refuseExternalRequest } from './shared/preview-policy.mjs'
+import { defineConfig, loadEnv } from 'vite'
+import { rejectLiveRequest } from './server/portalMode.js'
 import react from '@vitejs/plugin-react'
 import { promptsDevPlugin } from './server/prompts/dev.mjs'
 import portalLogin from './api/portal-login.js'
+import githubRepos from './api/github-repos.mjs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 /** Vercel: VERCEL_ENV = production | preview | development */
-const portalBuildEnv = deploymentEnvironment(process.env)
+const portalBuildEnv = process.env.VERCEL_ENV || (process.env.VERCEL ? 'unknown' : 'development')
 
 /** AI-Synapse Wiki `npm run dev` (포털 5173과 분리 → 기본 5174, Windows는 localhost 권장) */
 const wikiDevApiUrl = process.env.WIKI_DEV_API_URL || 'http://localhost:5174'
@@ -73,10 +74,8 @@ function portalLoginPlugin() {
   const middleware = async (req, res, next) => {
     if (req.url?.split('?')[0] !== '/api/portal-login') return next()
     const reply = {
-      get statusCode() { return res.statusCode },
-      set statusCode(code) { res.statusCode = code },
-      end: (body) => res.end(body),
       setHeader: (name, value) => res.setHeader(name, value),
+      end: value => res.end(value),
       status(code) { res.statusCode = code; return this },
       json(value) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(value)) },
     }
@@ -96,9 +95,20 @@ function portalLoginPlugin() {
   }
 }
 
+function githubReposPlugin() {
+  const middleware = (req, res, next) => {
+    if (req.url?.split('?')[0] !== '/api/github-repos') return next()
+    return githubRepos(req, res)
+  }
+  return {
+    name: 'github-repos',
+    configureServer(server) { server.middlewares.use(middleware) },
+    configurePreviewServer(server) { server.middlewares.use(middleware) },
+  }
+}
+
 function runningOpsAuthPlugin() {
   const middleware = async (req, res, next) => {
-    if (req.url?.split('?')[0] === '/api/running-ops-auth' && refuseExternalRequest(res, process.env)) return
     if (req.method !== 'POST' || req.url !== '/api/running-ops-auth') {
       next()
       return
@@ -146,24 +156,24 @@ function runningOpsAuthPlugin() {
   }
 }
 
-function previewExternalBoundaryPlugin() {
-  const middleware = (req, res, next) => {
-    const pathname = (req.url || '').split('?')[0]
-    if (pathname.startsWith('/api/admin') && refuseExternalRequest(res, process.env)) return
-    next()
+// https://vite.dev/config/
+export default defineConfig(({ command, mode }) => {
+  const fileEnv = loadEnv(mode, __dirname, ['PORTAL_DATA_MODE', 'VITE_PORTAL_DATA_MODE'])
+  const dataMode = process.env.PORTAL_DATA_MODE ?? fileEnv.PORTAL_DATA_MODE ?? ''
+  const clientMode = process.env.VITE_PORTAL_DATA_MODE ?? fileEnv.VITE_PORTAL_DATA_MODE
+  const buildMode = clientMode !== undefined && clientMode !== dataMode ? 'invalid' : dataMode
+  process.env.PORTAL_DATA_MODE = buildMode
+  const apiGate = server => {
+    server.middlewares.use((req, res, next) => {
+      if ((req.url?.startsWith('/api/') || req.url?.startsWith('/.well-known/')) && rejectLiveRequest(res, { VERCEL_ENV: portalBuildEnv, PORTAL_DATA_MODE: buildMode })) return
+      next()
+    })
   }
   return {
-    name: 'preview-external-boundary',
-    configureServer(server) { server.middlewares.use(middleware) },
-    configurePreviewServer(server) { server.middlewares.use(middleware) },
-  }
-}
-
-// https://vite.dev/config/
-export default defineConfig(({ command }) => ({
-  plugins: [previewExternalBoundaryPlugin(), react(), promptsDevPlugin(), portalLoginPlugin(), runningOpsAuthPlugin(), portalStaticAppsPlugin()],
+  plugins: [{ name: 'portal-data-mode', configureServer: apiGate, configurePreviewServer: apiGate }, react(), promptsDevPlugin(), portalLoginPlugin(), githubReposPlugin(), runningOpsAuthPlugin(), portalStaticAppsPlugin()],
   define: {
     __PORTAL_BUILD_ENV__: JSON.stringify(portalBuildEnv),
+    'import.meta.env.PORTAL_DATA_MODE': JSON.stringify(buildMode),
   },
   build: {
     rollupOptions: {
@@ -181,12 +191,13 @@ export default defineConfig(({ command }) => ({
           port: Number(process.env.PORTAL_DEV_PORT) || 5173,
           strictPort: false,
           host: 'localhost',
-          ...(allowsExternalConnections(process.env) ? { proxy: {
+          proxy: {
             '/api/admin': {
               target: wikiDevApiUrl,
               changeOrigin: true,
             },
-          } } : {}),
+          },
         }
       : undefined,
-}))
+}
+})

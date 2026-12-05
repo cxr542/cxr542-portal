@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview",
+    "check:mock-bundle": "node scripts/check-mock-bundle.mjs",
     "wiki:check": "node scripts/check-wiki-api.mjs",
     "wiki:sync": "node scripts/sync-ai-synapse-wiki.mjs",
     "build:prompt-actions": "node scripts/build-prompts.mjs",
@@ -16,6 +17,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",
+    "google-auth-library": "^10.9.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "@modelcontextprotocol/sdk": "1.32.2"

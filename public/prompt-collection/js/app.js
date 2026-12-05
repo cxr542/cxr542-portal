@@ -8,6 +8,8 @@
   var state = {
     view: "list",
     search: "",
+    tag: "",
+    sort: "recent",
     editId: null,
     isNew: false,
     draft: null,
@@ -32,7 +34,7 @@
 
   function filterPrompts(prompts) {
     return prompts.filter(function (p) {
-      if (state.view === "pinned" && !p.pinned) return false;
+      if (state.tag && !PromptCollectionDb.normalizeTags(p.tags).includes(state.tag)) return false;
       if (state.search) {
         var q = state.search.toLowerCase();
         return (
@@ -46,6 +48,7 @@
 
   function resetListFilters() {
     state.search = "";
+    state.tag = "";
     var searchEl = $("search");
     if (searchEl) searchEl.value = "";
   }
@@ -62,38 +65,6 @@
       allEl.title = prompts.length ? "전체 " + prompts.length + "건" : "저장된 프롬프트 없음";
     }
     if (pinnedEl) pinnedEl.textContent = String(pinned);
-  }
-
-  function listMetaHtml(filteredCount, prompts) {
-    var total = prompts.length;
-    if (state.view === "pinned") {
-      var pinnedTotal = prompts.filter(function (p) {
-        return p.pinned;
-      }).length;
-      return (
-        '<p class="list-meta list-meta--context">📌 <strong>고정함</strong>만 표시 · ' +
-        filteredCount +
-        "개 (고정 " +
-        pinnedTotal +
-        " · 전체 " +
-        total +
-        "건)</p>"
-      );
-    }
-    if (filteredCount === total) {
-      return (
-        '<p class="list-meta list-meta--context">📋 <strong>전체 프롬프트</strong> · ' +
-        filteredCount +
-        "개</p>"
-      );
-    }
-    return (
-      '<p class="list-meta list-meta--context">📋 <strong>전체 프롬프트</strong> · ' +
-      filteredCount +
-      '개 표시 <span class="list-meta__dim">(전체 ' +
-      total +
-      "건)</span></p>"
-    );
   }
 
   function copyText(text) {
@@ -119,47 +90,82 @@
     });
   }
 
-  function renderList(prompts) {
-    prompts = Array.isArray(prompts) ? prompts : [];
-    var filtered = filterPrompts(prompts);
-    filtered.sort(function (a, b) {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-      return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+  function renderTagFilters(prompts) {
+    var filters = $("tag-filters");
+    var tags = Array.from(new Set(prompts.flatMap(function (prompt) {
+      return PromptCollectionDb.normalizeTags(prompt.tags);
+    }))).sort(function (a, b) {
+      return a.localeCompare(b, "ko");
     });
-    if (!filtered.length) {
-      $("content").innerHTML =
-        '<p class="empty">📝 이 목록에 맞는 프롬프트가 없어요.</p>' +
-        '<p class="list-meta">✨ <strong>새 프롬프트</strong>로 Keep에 두던 문구를 옮겨 보세요.</p>';
-      return;
-    }
-    $("content").innerHTML =
-      listMetaHtml(filtered.length, prompts) +
-      filtered
-        .map(function (p) {
-          return (
-            '<article class="prompt-card" data-id="' +
-            escapeHtml(p.id) +
-            '"><div class="prompt-card__body">' +
-            '<p class="prompt-card__title">' +
-            escapeHtml(p.title) +
-            "</p>" +
-            '<p class="prompt-card__preview">' +
-            escapeHtml(previewBody(p.body)) +
-            "</p>" +
-            '<div class="pill-row">' +
-            (p.pinned ? '<span class="pill pill--pin">고정</span>' : "") +
-            '<button type="button" class="btn-copy-inline" data-copy-id="' +
-            escapeHtml(p.id) +
-            '" title="본문 복사">복사</button>' +
-            "</div></div></article>"
-          );
-        })
-        .join("");
 
-    $("content").querySelectorAll(".prompt-card").forEach(function (card) {
-      card.onclick = function (e) {
-        if (e.target.closest(".btn-copy-inline")) return;
-        state.editId = card.getAttribute("data-id");
+    if (!tags.includes(state.tag)) state.tag = "";
+    var items = tags.length ? [""].concat(tags) : [];
+    var previousItems = Array.from(filters.children, function (button) {
+      return button.dataset.tag;
+    });
+    if (JSON.stringify(items) !== JSON.stringify(previousItems)) {
+      filters.replaceChildren(...items.map(function (tag) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.dataset.tag = tag;
+        button.textContent = tag || "전체";
+        return button;
+      }));
+    }
+    filters.hidden = !items.length;
+    Array.from(filters.children).forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.dataset.tag === state.tag));
+    });
+  }
+
+  function cardHtml(p) {
+    var id = escapeHtml(p.id);
+    var title = escapeHtml(p.title);
+    var tags = PromptCollectionDb.normalizeTags(p.tags).map(function (tag) {
+      return '<span class="prompt-card__tag">' + escapeHtml(tag) + '</span>';
+    }).join("");
+    return (
+      '<article class="prompt-card" data-id="' + id + '">' +
+      '<header class="prompt-card__head"><h3>' +
+      '<button type="button" class="prompt-card__title" title="프롬프트 편집">' + title + '</button>' +
+      '</h3>' + (p.pinned ? '<span class="prompt-card__pin">고정</span>' : '') + '</header>' +
+      '<p class="prompt-card__preview">' + escapeHtml(previewBody(p.body)) + '</p>' +
+      '<footer class="prompt-card__footer"><div class="prompt-card__tags">' + tags + '</div>' +
+      '<button type="button" class="btn-copy-inline" data-copy-id="' + id +
+      '" aria-label="복사 ' + title + '">복사</button></footer></article>'
+    );
+  }
+
+  function renderList(prompts) {
+    var candidates = state.view === "pinned"
+      ? prompts.filter(function (prompt) { return prompt.pinned; })
+      : prompts;
+    renderTagFilters(candidates);
+    var filtered = filterPrompts(candidates).sort(function (a, b) {
+      return state.sort === "title"
+        ? a.title.localeCompare(b.title, "ko")
+        : (b.updatedAt || "").localeCompare(a.updatedAt || "");
+    });
+    var pins = state.view === "list" && !state.search && !state.tag
+      ? filtered.filter(function (prompt) { return prompt.pinned; }).slice(0, 2)
+      : [];
+
+    $("pinned-section").hidden = !pins.length;
+    $("pinned-cards").innerHTML = pins.map(cardHtml).join("");
+    $("list-heading").textContent = state.view === "pinned" ? "고정함" : "전체 프롬프트";
+    $("list-status").textContent = filtered.length
+      ? filtered.length + "개"
+      : state.search || state.tag
+        ? "검색 조건에 맞는 프롬프트가 없어요."
+        : state.view === "pinned"
+          ? "고정한 프롬프트가 없어요."
+          : "저장한 프롬프트가 없어요. 새 프롬프트를 추가해 보세요.";
+    $("prompt-cards").innerHTML = filtered.map(cardHtml).join("");
+
+    $("library").querySelectorAll(".prompt-card").forEach(function (card) {
+      card.onclick = function (event) {
+        if (event.target.closest(".btn-copy-inline")) return;
+        state.editId = card.dataset.id;
         state.isNew = false;
         state.draft = null;
         state.view = "edit";
@@ -167,7 +173,7 @@
       };
     });
 
-    $("content").querySelectorAll(".btn-copy-inline").forEach(function (btn) {
+    $("library").querySelectorAll(".btn-copy-inline").forEach(function (btn) {
       btn.onclick = function (e) {
         e.stopPropagation();
         var id = btn.getAttribute("data-copy-id");
@@ -190,21 +196,6 @@
         });
       };
     });
-
-    if (window.ProjectShell && window.ProjectShell.bindInlineTitles) {
-      ProjectShell.bindInlineTitles($("content"), ".prompt-card__title", function (id, title) {
-        return PromptCollectionDb.getPrompt(id).then(function (p) {
-          if (!p) return;
-          p.title = title.trim() || p.title;
-          p.updatedAt = new Date().toISOString();
-          return PromptCollectionDb.putPrompt(p).then(function () {
-            return PromptCollectionDb.listPrompts();
-          });
-        }).then(function (list) {
-          if (list) updateNavCounts(list);
-        });
-      });
-    }
   }
 
   function renderEditForm() {
@@ -226,6 +217,10 @@
       '<textarea class="sketch-body" id="f-body" placeholder="AI·업무에 붙여 넣을 전체 문구">' +
       escapeHtml(d.body || "") +
       "</textarea>" +
+      '<label class="field-label" for="f-tags">태그</label>' +
+      '<input class="field-input" id="f-tags" type="text" value="' +
+      escapeHtml(PromptCollectionDb.normalizeTags(d.tags).join(", ")) +
+      '" placeholder="예: 업무, 글쓰기" />' +
       '<label class="field-label"><input type="checkbox" id="f-pinned"' +
       (d.pinned ? " checked" : "") +
       " /> 고정</label>" +
@@ -284,9 +279,13 @@
     var t = $("f-title");
     var b = $("f-body");
     var p = $("f-pinned");
+    var tags = $("f-tags");
     if (t) state.draft.title = t.value;
     if (b) state.draft.body = b.value;
     if (p) state.draft.pinned = p.checked;
+    if (tags && tags.value !== PromptCollectionDb.normalizeTags(state.draft.tags).join(", ")) {
+      state.draft.tags = PromptCollectionDb.normalizeTags(tags.value.split(","));
+    }
   }
 
   function saveEdit() {
@@ -310,7 +309,7 @@
         state.isNew = false;
         state.view = "list";
         render();
-        if (window.ProjectShell) {
+        if (window.ProjectShell && typeof ProjectShell.notifyTaskDone === "function") {
           ProjectShell.notifyTaskDone({
             module: "프롬프트 모음",
             action: "프롬프트 저장 완료",
@@ -327,12 +326,11 @@
         });
         return save(PromptCollectionDb.slugFromTitle(state.draft.title, ids));
       });
-      return;
     }
     return save(state.draft.id);
   }
 
-  function loadEdit() {
+  function loadEdit(seq) {
     if (state.isNew) {
       state.draft = { id: "", title: "", body: "", pinned: false };
       renderEditForm();
@@ -340,6 +338,7 @@
     }
     PromptCollectionDb.getPrompt(state.editId)
       .then(function (p) {
+        if (seq !== renderSeq) return;
         if (!p) {
           $("content").innerHTML =
             '<p class="empty">프롬프트를 찾을 수 없습니다. 목록으로 돌아갑니다.</p>';
@@ -352,6 +351,7 @@
         renderEditForm();
       })
       .catch(function (err) {
+        if (seq !== renderSeq) return;
         console.error(err);
         $("content").innerHTML =
           '<p class="empty">불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.</p>';
@@ -361,21 +361,25 @@
   function render() {
     var seq = ++renderSeq;
     if (window.ProjectShell) {
-      ProjectShell.setActiveView(state.view === "edit" ? "sketch" : state.view);
+      ProjectShell.setActiveView(state.view);
     }
     PromptCollectionDb.listPrompts()
       .then(function (prompts) {
         if (seq !== renderSeq) return;
         try {
           updateNavCounts(prompts);
+          $("library").hidden = state.view === "edit";
+          $("content").hidden = state.view !== "edit";
           if (state.view === "edit") {
-            if (!state.draft && !state.isNew) loadEdit();
+            if (!state.draft && !state.isNew) loadEdit(seq);
             else renderEditForm();
             return;
           }
           renderList(prompts);
         } catch (err) {
           console.error(err);
+          $("library").hidden = true;
+          $("content").hidden = false;
           $("content").innerHTML =
             '<p class="empty">목록을 표시하는 중 오류가 났습니다.</p>';
         }
@@ -383,6 +387,8 @@
       .catch(function (err) {
         if (seq !== renderSeq) return;
         console.error(err);
+        $("library").hidden = true;
+        $("content").hidden = false;
         $("content").innerHTML =
           '<p class="empty">저장소에서 목록을 읽지 못했습니다. 다른 탭을 닫고 새로고침해 주세요.</p>';
       });
@@ -412,7 +418,11 @@
         var data = JSON.parse(reader.result);
         if (!Array.isArray(data.prompts)) throw new Error('invalid');
         if (!window.confirm(data.prompts.length + '건을 가져올까요? 원본 JSON을 보관하세요. 기존 항목은 삭제하거나 덮어쓰지 않습니다.')) return;
-        PromptCollectionDb.importPayload(data, false).then(render).catch(function(err){window.alert(err.message);});
+        PromptCollectionDb.importPayload(data, false).then(function () {
+          resetListFilters();
+          state.view = "list";
+          render();
+        }).catch(function(err){window.alert(err.message);});
       } catch (err) {
         window.alert("JSON 형식이 올바르지 않습니다.");
       }
@@ -428,8 +438,10 @@
     render();
   }
 
-  window.addEventListener('focus', function(){ if(state.view!=='edit')render(); });
   function bindUi() {
+    window.addEventListener("focus", function () {
+      if (state.view !== "edit") render();
+    });
     if (window.ProjectShell) {
       ProjectShell.init({
         storageKey: SIDEBAR_COLLAPSED_KEY,
@@ -449,12 +461,12 @@
     document.querySelectorAll(".nav-item[data-view]").forEach(function (btn) {
       btn.onclick = function () {
         var next = btn.getAttribute("data-view");
-        if (next === "list") resetListFilters();
-        state.view = next;
-        if (state.view === "edit" && !state.editId && !state.isNew) {
+        if (next === "edit") {
           newPrompt();
           return;
         }
+        resetListFilters();
+        state.view = next;
         render();
       };
     });
@@ -465,6 +477,25 @@
         if (state.view === "list" || state.view === "pinned") render();
       };
     }
+    $("tag-filters").onclick = function (event) {
+      var button = event.target.closest("button[data-tag]");
+      if (!button) return;
+      state.tag = button.dataset.tag;
+      render();
+    };
+    $("sort").onchange = function (event) {
+      state.sort = event.target.value;
+      render();
+    };
+    $("btn-pinned").onclick = function () {
+      resetListFilters();
+      state.view = "pinned";
+      render();
+      $("search").focus();
+    };
+    $("btn-import").onclick = function () {
+      $("import-file").click();
+    };
     $("btn-new").onclick = newPrompt;
     $("btn-export").onclick = exportJson;
     $("import-file").onchange = function (e) {
