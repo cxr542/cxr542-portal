@@ -2,6 +2,7 @@
   "use strict";
 
   var EXPORT_FORMAT_VERSION = 1;
+  var importPlans = new WeakMap();
 
   var CONTENT_TYPES = ["movie", "series", "book", "webtoon", "other"];
 
@@ -74,10 +75,6 @@
       (raw.externalId ? "watcha-" + raw.externalId : null) ||
       slugFromTitle(raw.title || "제목 없음", existingIds || {});
 
-    if (existingIds && existingIds[id] && raw._mergeId) {
-      id = raw._mergeId;
-    }
-
     return {
       id: id,
       contentType: type,
@@ -115,54 +112,49 @@
     return global.PortalCloud.write("how-many-points", id, null);
   }
 
-  function prepareImport(items, existing) {
-    var ratings = new Map(existing.map(function (item) { return [item.id, item]; }));
-    var ids = Object.create(null);
-    var watchaIds = new Map();
-    existing.forEach(function (item) {
-      ids[item.id] = true;
-      if (item.externalId) watchaIds.set(item.externalId, item.id);
-    });
-    var imported = items.map(function (raw) {
-      var externalId = raw.externalId || raw.watchaId;
-      var existingId = (externalId && watchaIds.get(externalId)) || raw.id;
-      var item = normalizeItem(Object.assign({}, raw, { id: existingId, _mergeId: undefined }), ids);
-      if (typeof item.id !== "string" || !item.id.trim()) {
-        throw new TypeError("Invalid rating ID");
-      }
-      var previous = ratings.get(item.id);
-      if (previous && !Object.hasOwn(raw, "ratedOn") && !item.ratedOn) {
-        item.ratedOn = ratingDate(previous);
-      }
-      if (previous && externalId) {
-        item.createdAt = previous.createdAt;
-        item.posterUrl = item.posterUrl || previous.posterUrl;
-      }
-      item.updatedAt = new Date().toISOString();
-      ratings.set(item.id, item);
-      ids[item.id] = true;
-      if (externalId) watchaIds.set(externalId, item.id);
-      return item;
-    });
-    return imported;
+  async function prepareImport(items, options) {
+    await global.PortalCloud.flush();
+    await global.PortalCloud.load();
+    var existing = await listRatings();
+    var plan = global.HowManyPointsImportPlan.build(existing, items, options || {});
+    var preview = Object.freeze(Object.assign({}, plan.summary));
+    plan.records = global.PortalCloud.snapshot("how-many-points");
+    plan.overwrite = !!(options && options.overwrite === true);
+    plan.backup = Object.assign(exportPayload(plan.records.filter(function (r) { return r.value !== null; }).map(function (r) { return r.value; })), { records: plan.records });
+    importPlans.set(preview, plan);
+    return preview;
   }
 
-  async function finishWrites(writes) {
-    var results = await Promise.allSettled(writes);
-    var failed = results.find(function (result) { return result.status === "rejected"; });
-    if (failed) throw failed.reason;
+  async function createImportBackup(preview) {
+    var plan = importPlans.get(preview);
+    if (!plan) throw new Error("미리보기를 다시 생성하세요.");
+    var id = plan.backupAttemptKey || global.crypto.randomUUID();
+    plan.backupAttemptKey = id;
+    await global.PortalCloud.retry("how-many-points-backups", id);
+    if (!global.PortalCloud.has("how-many-points-backups", id)) {
+      await global.PortalCloud.write("how-many-points-backups", id, plan.backup);
+    }
+    plan.backupKey = id;
+    return JSON.stringify(plan.backup, null, 2);
+  }
+
+  async function commitImport(preview) {
+    var plan = importPlans.get(preview);
+    if (!plan || !plan.backupKey) throw new Error("JSON 백업을 먼저 저장하세요.");
+    importPlans.delete(preview);
+    return global.PortalCloud.mergeRatings({
+      p_snapshot: plan.records,
+      p_changes: plan.writes,
+      p_backup_key: plan.backupKey,
+      p_overwrite: plan.overwrite,
+    });
   }
 
   async function importItems(items, replace) {
-    if (!Array.isArray(items)) throw new TypeError("Invalid ratings");
-    var existing = await listRatings();
-    var imported = prepareImport(items, replace ? [] : existing);
-    var byId = new Map(imported.map(function (item) { return [item.id, item]; }));
-    await finishWrites(Array.from(byId.values(), putRating));
-    if (replace) {
-      var obsolete = existing.filter(function (item) { return !byId.has(item.id); });
-      await finishWrites(obsolete.map(function (item) { return deleteRating(item.id); }));
-    }
+    if (replace) throw new Error("전체 교체는 지원하지 않습니다. 미리보기에서 병합하세요.");
+    var preview = await prepareImport(items);
+    await createImportBackup(preview);
+    return commitImport(preview);
   }
 
   function exportPayload(ratings) {
@@ -176,8 +168,10 @@
   }
 
   function importPayload(data, replace) {
-    var ratings = (data && data.ratings) || [];
-    return importItems(ratings, replace);
+    if (!data || (data.version !== undefined && data.version !== EXPORT_FORMAT_VERSION) || !Array.isArray(data.ratings)) {
+      return Promise.reject(new Error("지원하지 않는 JSON 백업 형식입니다."));
+    }
+    return importItems(data.ratings, replace);
   }
 
   function seedIfEmpty() { return listRatings(); }
@@ -189,6 +183,9 @@
     putRating: putRating,
     deleteRating: deleteRating,
     importItems: importItems,
+    prepareImport: prepareImport,
+    createImportBackup: createImportBackup,
+    commitImport: commitImport,
     exportPayload: exportPayload,
     importPayload: importPayload,
     seedIfEmpty: seedIfEmpty,

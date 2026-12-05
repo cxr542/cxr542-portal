@@ -316,6 +316,7 @@
       '<button type="button" class="btn btn--primary" id="pick-csv">왓챠 CSV 가져오기</button>' +
       '<button type="button" class="btn" id="pick-json">JSON 가져오기</button>' +
       '<button type="button" class="btn" id="btn-export">JSON 내보내기</button>' +
+      '<button type="button" class="btn" id="import-backup-download">최근 자동 백업 다운로드</button>' +
       '<input type="file" id="import-csv" accept=".csv,text/csv" hidden />' +
       '<input type="file" id="import-json" accept="application/json,.json" hidden />' +
       '</div></section>' +
@@ -378,6 +379,7 @@
       "</details></div>";
 
     $("btn-export").onclick = exportJson;
+    $("import-backup-download").onclick = HowManyPointsImportFlow.downloadLatestBackup;
     bindImportFile("csv");
     bindImportFile("json");
 
@@ -418,58 +420,35 @@
     button.onclick = function () {
       if (!importPending) input.click();
     };
-    input.onchange = async function () {
-      var file = input.files[0];
+    input.onchange = function () {
+      var file = input.files && input.files[0];
       input.value = "";
       if (!file || importPending) return;
       importPending = true;
-      setImportStatus("");
       button.disabled = true;
-      try {
-        var text = await file.text();
-        var data = format === "csv" ? null : JSON.parse(text);
-        var items = format === "csv" ? HowManyPointsWatchaImport.parseWatchaCsv(text) : data?.ratings;
-        if (!Array.isArray(items) || !items.every(function (item) {
-          return item && typeof item.title === "string" && item.title.trim();
-        })) {
-          setImportStatus("평가 파일의 형식을 확인해 주세요.");
-          return;
-        }
-        if (!items.length) {
-          setImportStatus("파일에 가져올 평가가 없어요.");
-          return;
-        }
-        if (!button.isConnected || state.view !== "import") return;
-
-        var dialog = $("import-dialog");
-        $("import-dialog-name").textContent = file.name + " · " + items.length + "건";
-        dialog.returnValue = "cancel";
-        var choice = await new Promise(function (resolve) {
-          dialog.addEventListener("close", function () { resolve(dialog.returnValue); }, { once: true });
-          dialog.showModal();
-        });
-        if (choice !== "merge" && choice !== "replace") return;
-        await HowManyPointsDb.importItems(items, choice === "replace");
-
+      setImportStatus("");
+      return HowManyPointsImportFlow.open(file, format, function () {
         clearLibraryFilters();
         state.view = "library";
-        render();
-        setImportStatus(items.length + "건의 평가를 가져왔어요.");
+        setImportStatus("가져오기를 마쳤어요. 기존 평가와 자동 백업은 그대로 보관됩니다.");
         if (format === "csv" && window.ProjectShell) {
           ProjectShell.notifyTaskDone({
             module: "너는몇점?",
             action: "왓챠 CSV 가져오기 완료",
-            title: items.length + "건 반영",
+            title: "안전 병합 완료",
           });
         }
-      } catch (error) {
-        console.error(error);
-        setImportStatus(error instanceof SyntaxError ? "JSON 파일의 형식을 확인해 주세요." : "가져오기를 완료하지 못했어요. 저장된 평가와 파일을 확인한 뒤 다시 시도해 주세요.");
-      } finally {
-        importPending = false;
-        button.disabled = false;
-        if (button.isConnected && state.view === "import") button.focus();
-      }
+        return render();
+      })
+        .catch(function (error) {
+          console.error(error);
+          setImportStatus("가져오기를 완료하지 못했어요. 저장된 평가와 파일을 확인한 뒤 다시 시도해 주세요.");
+        })
+        .then(function () {
+          importPending = false;
+          button.disabled = false;
+          if (button.isConnected && state.view === "import") button.focus();
+        });
     };
   }
 
