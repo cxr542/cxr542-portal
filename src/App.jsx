@@ -14,9 +14,8 @@ import {
   WIKI_DEV_SETUP_COMMANDS,
   wikiDevFrameUrl,
   wikiStaticFrameUrl,
-  WIKI_DEV_API_DEFAULT_URL,
 } from './utils/aiSynapseWikiDev';
-import { TODAY_SHOES_APP_URL } from './utils/todayShoesDev';
+import TodayShoesLedger from './components/TodayShoesLedger';
 import {
   GEMINI_TUNER_APP_URL,
   GEMINI_TUNER_GITHUB_PAGES_URL,
@@ -25,6 +24,7 @@ import {
 import { VISION_FONT_APP_URL } from './utils/visionFontDev';
 
 import Workspace from './components/Workspace';
+import GithubReposPage from './features/github-repos/GithubReposPage';
 import ToolFrame from './components/ToolFrame';
 import { PORTAL_NAV_ITEMS } from './constants/portalNav';
 const findNavItem = id => PORTAL_NAV_ITEMS.find(item => item.id === id);
@@ -60,38 +60,6 @@ function VisionFontModule({ onGoHome }) {
         className="module-embed__frame"
         src={VISION_FONT_APP_URL}
         title="vision-font"
-        loading="lazy"
-      />
-    </section>
-  );
-}
-
-function TodayShoesModule({ onGoHome }) {
-  return (
-    <section className="module-embed">
-      <div className="module-embed__bar module-link-bar">
-        <p className="hint module-link-bar__hint" style={{ margin: 0 }}>
-          <strong>신발장</strong>에 3각도 사진을 등록하고 Gemini·기본 분석으로 특성을 정리합니다. 데이터는{' '}
-          <strong>이 포털 도메인</strong>에 저장되며, 예전 포털 MVP 메모는 앱 안에서 가져올 수 있습니다.
-        </p>
-        <div className="module-link-bar__actions">
-          <button type="button" className="btn-ghost" onClick={onGoHome}>
-            ← 포털 홈
-          </button>
-          <a
-            className="btn-primary"
-            href={TODAY_SHOES_APP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            전체 화면으로 열기
-          </a>
-        </div>
-      </div>
-      <ToolFrame
-        className="module-embed__frame"
-        src={TODAY_SHOES_APP_URL}
-        title="today-shoes"
         loading="lazy"
       />
     </section>
@@ -157,34 +125,19 @@ function AiSynapseWikiModule({ onGoHome }) {
     }
   }, [canUseLocalDev, wikiMode]);
 
-  const apiBadge =
-    adminApi.status === 'connected' ? (
-      <span className="wiki-api-badge wiki-api-badge--ok">편집 API 연결됨</span>
-    ) : adminApi.status === 'checking' ? (
-      <span className="wiki-api-badge">API 확인 중…</span>
-    ) : (
-      <span className="wiki-api-badge wiki-api-badge--off">편집 API 없음</span>
-    );
+  const apiStatus = {
+    checking: '편집 연결 확인 중',
+    connected: '읽기·편집',
+    offline: '읽기 전용 · 편집 연결 필요',
+  }[adminApi.status];
 
   return (
     <section className="module-embed">
       <div className="module-embed__bar module-link-bar wiki-embed-bar">
         <div className="wiki-embed-bar__meta">
-          <p className="hint module-link-bar__hint" style={{ margin: 0 }}>
-            {localDevServer ? (
-              <>
-                <strong>{wikiMode === 'dev' ? '편집(Wiki dev)' : '읽기(정적)'}</strong> · API{' '}
-                <code>{WIKI_DEV_API_DEFAULT_URL}</code>
-              </>
-            ) : (
-              <>
-                <strong>읽기·편집</strong> — 포털 정적 Wiki + 관리 API
-                {adminConnected ? ' (GitHub 저장)' : ''}. 저장 후 읽기 갱신:{' '}
-                <code>npm run wiki:sync</code> · 배포
-              </>
-            )}
-          </p>
-          {apiBadge}
+          <span role="status" className={`wiki-api-badge${adminConnected ? ' wiki-api-badge--ok' : ''}`}>
+            {apiStatus}
+          </span>
           {adminConnected ? (
             <p className="wiki-embed-bar__detail hint">
               주제 등록·편집은 아래 Wiki 화면 <strong>/admin</strong> 메뉴 또는 바로가기
@@ -226,42 +179,43 @@ function AiSynapseWikiModule({ onGoHome }) {
           <button type="button" className="btn-ghost" onClick={() => goStaticPath('/')}>
             Wiki 홈
           </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={!adminConnected}
-            onClick={() =>
-              localDevServer
-                ? openWikiPath(WIKI_DEV_PATH_REGISTER_NL, true)
-                : goStaticPath('/admin/topics/register/nl')
-            }
-          >
-            주제 등록(자연어)
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={!adminConnected}
-            onClick={() =>
-              localDevServer
-                ? openWikiPath(WIKI_DEV_PATH_REGISTER_NEW, true)
-                : goStaticPath('/admin/topics/register/new')
-            }
-          >
-            주제 등록(수동)
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={!adminConnected}
-            onClick={() =>
-              localDevServer
-                ? openWikiPath(WIKI_DEV_PATH_ADMIN_TOPICS, true)
-                : goStaticPath('/admin/topics')
-            }
-          >
-            주제 목록
-          </button>
+          {adminConnected ? (
+            <>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() =>
+                  localDevServer
+                    ? openWikiPath(WIKI_DEV_PATH_REGISTER_NL, true)
+                    : goStaticPath('/admin/topics/register/nl')
+                }
+              >
+                주제 등록(자연어)
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() =>
+                  localDevServer
+                    ? openWikiPath(WIKI_DEV_PATH_REGISTER_NEW, true)
+                    : goStaticPath('/admin/topics/register/new')
+                }
+              >
+                주제 등록(수동)
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() =>
+                  localDevServer
+                    ? openWikiPath(WIKI_DEV_PATH_ADMIN_TOPICS, true)
+                    : goStaticPath('/admin/topics')
+                }
+              >
+                주제 목록
+              </button>
+            </>
+          ) : null}
           {adminApi.status !== 'connected' ? (
             <button type="button" className="btn-ghost" onClick={() => setAdminCheckGen((n) => n + 1)}>
               연결 다시 확인
@@ -272,42 +226,16 @@ function AiSynapseWikiModule({ onGoHome }) {
           </a>
         </div>
       </div>
-      {adminApi.status === 'offline' ? (
-        <div className="wiki-api-setup" role="status">
-          <p>
-            <strong>편집 API</strong>가 필요합니다. 운영(Vercel):{' '}
-            <code>GITHUB_TOKEN</code> + <code>WIKI_ADMIN_PIN</code> · 로컬: Wiki dev 5174.{' '}
-            <code>docs/ai-synapse-wiki-improve.md</code>
-          </p>
-          {localDevServer ? (
-            <ol>
-              <li>
-                Wiki: <code>{WIKI_DEV_SETUP_COMMANDS.wiki}</code>
-              </li>
-              <li>
-                Wiki <code>.env</code>: <code>VITE_ADMIN_ENABLED=true</code>
-              </li>
-              <li>
-                확인: <code>{WIKI_DEV_SETUP_COMMANDS.check}</code>
-              </li>
-              <li>
-                포털: <code>{WIKI_DEV_SETUP_COMMANDS.portal}</code> → 연결 다시 확인
-              </li>
-            </ol>
-          ) : (
-            <ol>
-              <li>
-                Vercel 환경 변수: <code>GITHUB_TOKEN</code>(repo 쓰기), <code>WIKI_ADMIN_PIN</code>
-              </li>
-              <li>또는 <code>WIKI_ADMIN_API_URL</code>에 Wiki dev 서버 URL</li>
-              <li>연결 다시 확인 → 주제 등록</li>
-              <li>
-                읽기 반영: <code>{WIKI_DEV_SETUP_COMMANDS.sync}</code> 후 배포
-              </li>
-            </ol>
-          )}
-          {adminApi.error ? <p className="wiki-api-setup__err">마지막 확인: {adminApi.error}</p> : null}
-        </div>
+      {localDevServer && adminApi.status === 'offline' ? (
+        <details className="wiki-api-setup">
+          <summary>로컬 편집 연결 방법</summary>
+          <ol>
+            <li>Wiki 실행 <code>{WIKI_DEV_SETUP_COMMANDS.wiki}</code></li>
+            <li>Wiki 환경에 <code>VITE_ADMIN_ENABLED=true</code> 설정</li>
+            <li><code>{WIKI_DEV_SETUP_COMMANDS.check}</code> 실행 후 연결 다시 확인</li>
+          </ol>
+          {adminApi.error ? <p className="wiki-api-setup__err">{adminApi.error}</p> : null}
+        </details>
       ) : null}
       <ToolFrame
         className="module-embed__frame"
@@ -527,7 +455,7 @@ function WhoAreYouModule({ onGoHome }) {
 function App() {
   const renderModule = (active, onGoHome) => {
     if (active === RELEASE_NOTES_MODULE_ID) return <ReleaseNotesPanel onGoHome={onGoHome} />;
-    const components = {'vision-font':VisionFontModule,'today-shoes':TodayShoesModule,marathon:MarathonLogModule,'idea-bank':IdeaBankModule,'prompt-collection':PromptCollectionModule,'how-many-points':HowManyPointsModule,'who-are-you':WhoAreYouModule,'ai-synapse-wiki':AiSynapseWikiModule,'gemini-tuner':GeminiTunerModule};
+    const components = {'github-repos':GithubReposPage,'vision-font':VisionFontModule,'today-shoes':TodayShoesLedger,marathon:MarathonLogModule,'idea-bank':IdeaBankModule,'prompt-collection':PromptCollectionModule,'how-many-points':HowManyPointsModule,'who-are-you':WhoAreYouModule,'ai-synapse-wiki':AiSynapseWikiModule,'gemini-tuner':GeminiTunerModule};
     const Module = components[active];
     return Module ? <Module onGoHome={onGoHome}/> : null;
   };

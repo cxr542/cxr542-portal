@@ -46,6 +46,9 @@
         item.id = prev.id;
         item.createdAt = prev.createdAt;
         item.posterUrl = item.posterUrl || prev.posterUrl;
+        if (!Object.hasOwn(raw, "ratedOn") && !item.ratedOn) {
+          item.ratedOn = global.HowManyPointsDb.ratingDate(prev);
+        }
         var changed = Object.keys(item).some(function (field) {
           return ["id", "createdAt", "updatedAt"].indexOf(field) < 0 && item[field] !== prev[field];
         });

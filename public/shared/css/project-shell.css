@@ -542,6 +542,11 @@ a.project-nav-item.project-nav-item--hub:hover {
   border-color: var(--app-accent);
 }
 
+/* .btn:hover가 글자를 밝게 바꾸면 밝은 강조색 위에서 대비가 2:1대로 떨어진다. */
+.project-toolbar .btn--primary:hover {
+  color: #050508;
+}
+
 .project-toolbar .btn--hub {
   flex-shrink: 0;
   color: #6ee7b7;

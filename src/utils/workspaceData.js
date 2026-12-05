@@ -1,9 +1,10 @@
 import { raceDistanceKm } from './marathon';
 export const TOOL_META = {
+  'github-repos': ['wiki','AI·지식','mauve','GitHub 저장소 탐색과 README·메모 관리'],
   'idea-bank': ['idea','AI·지식','green','떠오른 생각을 놓치지 않게'],
   'prompt-collection': ['prompt','AI·지식','blue','좋은 질문은 다시 쓰세요'],
   marathon: ['run','기록','sand','달린 만큼 쌓이는 기록'],
-  'today-shoes': ['shoe','기록','mauve','나의 러닝화 컬렉션'],
+  'today-shoes': ['shoe','기록','mauve','신발별 마일리지와 러닝 기록'],
   'ai-synapse-wiki': ['wiki','AI·지식','blue','연결하며 쌓아가는 AI 지식'],
   'who-are-you': ['user','개인','green','경력과 나의 이야기를 한곳에'],
   'vision-font': ['eye','개인','sand','내 눈에 편안한 읽기 환경'],
